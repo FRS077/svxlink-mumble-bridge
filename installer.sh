@@ -1,6 +1,6 @@
 #!/bin/bash
 # =========================================================================
-#  SvxLink <-> Mumble Bridge - installation                     v1.0.1
+#  SvxLink <-> Mumble Bridge - installation                     v1.1.0
 #  Créateur : FRS077 Romuald - Réseau RNFA
 #  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT (voir LICENSE)
 #
@@ -12,7 +12,7 @@
 #  Usage :  sudo bash installer.sh
 # =========================================================================
 set -u
-VERSION="1.0.1"
+VERSION="1.1.0"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 BK_ROOT=/root/sauvegardes
 CONF=/etc/svxlink/svxlink.conf

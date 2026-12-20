@@ -5,7 +5,7 @@
 **Créateur / Author : FRS077 Romuald, réseau RNFA / RNFA network**
 📧 Contact : [contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)
 🔗 Dépôt / Repository : [github.com/FRS077/svxlink-mumble-bridge](https://github.com/FRS077/svxlink-mumble-bridge)
-© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE) · Version 1.0.1
+© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE) · Version 1.1.0
 
 ---
 
@@ -44,6 +44,8 @@ Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensembl
 - Installation qui **garde votre `svxlink.conf`** et fait une **sauvegarde avant chaque étape**.
 - Retour automatique à l'ancienne config si SvxLink ne redémarre pas.
 - Scripts de restauration et de désinstallation.
+- **Dashboard web PHP** avec identifiant et mot de passe : état, statistiques, journal en direct,
+  démarrer / arrêter / redémarrer.
 
 ### Prérequis
 
@@ -97,6 +99,21 @@ systemctl restart svx-mumble                 # redémarrer le bot
 
 Rejoignez le salon du bot dans Mumble et parlez. Le trafic du réflecteur est joué dans ce salon.
 ⚠️ Mumble ne fait entendre que les personnes **du même salon** : pour entendre le bot, soyez dans son salon.
+
+### Dashboard web
+
+Petit tableau de bord PHP pour surveiller et piloter la passerelle depuis un navigateur.
+
+![Dashboard](docs/dashboard.png)
+
+```bash
+sudo bash dashboard/installer-dashboard.sh
+```
+
+L'installateur demande le dossier web (par défaut `/var/www/html/mumble-bridge`), l'identifiant
+et le mot de passe, puis fait une sauvegarde avant chaque étape. Le serveur web reçoit le droit
+de lancer **uniquement** 4 commandes : démarrer, arrêter et redémarrer le bot, et redémarrer SvxLink.
+Pour le retirer : `sudo bash dashboard/installer-dashboard.sh --supprimer`.
 
 ### Squelch : VOX ou PTY
 
@@ -181,6 +198,8 @@ Designed for a VPS (OVH or other) running both SvxLink and Mumble.
 - The installer **keeps your `svxlink.conf`** and **makes a backup before each step**.
 - Automatic rollback if SvxLink fails to restart.
 - Restore and uninstall scripts.
+- **PHP web dashboard** with login and password: status, statistics, live log,
+  start / stop / restart.
 
 ### Requirements
 
@@ -234,6 +253,21 @@ systemctl restart svx-mumble                 # restart the bot
 
 Join the bot's channel in Mumble and talk. Reflector traffic is played in that channel.
 ⚠️ Mumble only plays audio from users **in the same channel**: join the bot's channel to hear it.
+
+### Web dashboard
+
+A small PHP dashboard to monitor and control the bridge from a browser.
+
+![Dashboard](docs/dashboard.png)
+
+```bash
+sudo bash dashboard/installer-dashboard.sh
+```
+
+The installer asks for the web folder (default `/var/www/html/mumble-bridge`), the login and the
+password, and makes a backup before each step. The web server is allowed to run **only** 4 commands:
+start, stop and restart the bot, and restart SvxLink.
+To remove it: `sudo bash dashboard/installer-dashboard.sh --supprimer`.
 
 ### Squelch: VOX or PTY
 
@@ -294,6 +328,11 @@ svxlink-mumble-bridge/
 ├── installer.sh            installation (avec sauvegardes / with backups)
 ├── restaurer.sh            restauration / restore
 ├── desinstaller.sh         désinstallation / uninstall
+├── dashboard/              dashboard web PHP / PHP web dashboard
+│   ├── installer-dashboard.sh
+│   ├── index.php, api.php, lib.php, logout.php
+│   ├── config.example.php
+│   └── assets/ (style.css, app.js)
 ├── bridge/
 │   ├── bridge.py           le bot / the bot
 │   └── config.example.ini  modèle de configuration / config template
@@ -304,5 +343,6 @@ svxlink-mumble-bridge/
 │   ├── svx-mumble.service
 │   └── svxlink-mumble-bridge.logrotate
 └── docs/
-    └── Passerelle-SvxLink-Mumble-Documentation.pdf
+    ├── Passerelle-SvxLink-Mumble-Documentation.pdf
+    └── dashboard.png
 ```

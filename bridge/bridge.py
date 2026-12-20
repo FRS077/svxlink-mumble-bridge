@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # =========================================================================
-#  SvxLink <-> Mumble Bridge                                    v1.0.1
+#  SvxLink <-> Mumble Bridge                                    v1.1.0
 #  Créateur : FRS077 Romuald - Réseau RNFA
 #  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT (voir LICENSE)
 # =========================================================================
@@ -34,7 +34,7 @@ import sys
 import threading
 import time
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __author__ = "FRS077 Romuald - Réseau RNFA"
 
 DEFAULT_CONFIG = "/opt/svx-mumble/config.ini"

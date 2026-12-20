@@ -2,6 +2,20 @@
 
 SvxLink ↔ Mumble Bridge, par FRS077 Romuald pour le réseau RNFA.
 
+## [1.1.0] - 2026-12-20
+
+- **Dashboard web PHP** (`dashboard/`) avec identifiant et mot de passe :
+  - état du bot, de SvxLink et du serveur Mumble ;
+  - statistiques du jour (passages Mumble → réseau, réseau → Mumble, erreurs) ;
+  - derniers à avoir parlé depuis Mumble ;
+  - journal en direct avec filtres (tout, Mumble → réseau, réseau → Mumble, erreurs) ;
+  - boutons Démarrer / Redémarrer / Arrêter le bot, Redémarrer SvxLink, Statut.
+- Sécurité : mot de passe haché, 5 essais maximum par 15 minutes, jeton anti-CSRF,
+  session expirée après 8 h, configuration hors du dossier web, et le serveur web
+  ne peut lancer que 4 commandes précises (sudoers).
+- `dashboard/installer-dashboard.sh` : installation avec sauvegarde avant chaque étape,
+  et `--supprimer` pour tout retirer.
+
 ## [1.0.1] - 2026-12-20
 
 Corrections après la première mise en service sur le nœud RNFA-GW.

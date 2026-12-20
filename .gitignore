@@ -1,5 +1,6 @@
 # Fichiers privés : ne jamais publier
 config.ini
+dashboard/config.php
 *.key
 *.crt
 *.pem
