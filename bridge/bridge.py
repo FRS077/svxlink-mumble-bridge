@@ -25,6 +25,8 @@ Usage : bridge.py [chemin/vers/config.ini]
 
 import configparser
 import errno
+import logging
+import logging.handlers
 import os
 import socket
 import ssl
@@ -38,8 +40,35 @@ __author__ = "FRS077 Romuald - Réseau RNFA"
 DEFAULT_CONFIG = "/opt/svx-mumble/config.ini"
 
 
+_file_logger = None
+
+
 def log(msg):
-    print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
+    line = time.strftime("%Y-%m-%d %H:%M:%S") + " " + msg
+    print(line, flush=True)                      # journal système (journalctl)
+    if _file_logger:
+        try:
+            _file_logger.info(line)              # fichier svxlink-mumble-bridge.log
+        except Exception:
+            pass
+
+
+def open_log_file(path):
+    """Fichier log compatible logrotate (réouvert automatiquement après rotation)."""
+    global _file_logger
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        handler = logging.handlers.WatchedFileHandler(path, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        lg = logging.getLogger("svxlink-mumble-bridge")
+        lg.setLevel(logging.INFO)
+        lg.propagate = False
+        lg.addHandler(handler)
+        _file_logger = lg
+    except OSError as e:
+        print(f"Impossible d'écrire le log {path} : {e}", flush=True)
 
 
 # ------------------------------------------------------------------------
@@ -67,6 +96,9 @@ SVX_RX = (cfg.get("svxlink", "rx_host", fallback="127.0.0.1"),
 BOT_LISTEN = (cfg.get("svxlink", "listen_host", fallback="127.0.0.1"),
               cfg.getint("svxlink", "listen_port", fallback=10001))
 
+LOG_FILE = cfg.get("log", "file", fallback="/var/log/svxlink-mumble-bridge.log").strip()
+open_log_file(LOG_FILE)
+
 SQL_MODE = cfg.get("squelch", "mode", fallback="vox").strip().lower()
 PTY_PATH = cfg.get("squelch", "pty_path", fallback="/tmp/svx_mumble_sql")
 PTY_HANG = cfg.getint("squelch", "hangtime_ms", fallback=300) / 1000.0
@@ -74,7 +106,10 @@ if SQL_MODE not in ("vox", "pty"):
     print(f"ERREUR : [squelch] mode doit être vox ou pty (lu : {SQL_MODE})", flush=True)
     sys.exit(1)
 
+log("=" * 60)
 log(f"SvxLink <-> Mumble Bridge v{__version__} - {__author__}")
+if LOG_FILE:
+    log(f"Fichier log : {LOG_FILE}")
 log(f"Squelch : {SQL_MODE.upper()}" + (f" ({PTY_PATH}, relâche {int(PTY_HANG*1000)} ms)" if SQL_MODE == "pty" else ""))
 
 # ------------------------------------------------------------------------

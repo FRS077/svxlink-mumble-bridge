@@ -60,7 +60,8 @@ Si SvxLink ne redémarre pas, l'ancienne configuration est remise automatiquemen
 
 ```bash
 systemctl status svxlink svx-mumble          # état
-journalctl -u svx-mumble -u svxlink -f       # logs en direct
+tail -f /var/log/svxlink-mumble-bridge.log   # log du bot en direct
+journalctl -u svx-mumble -u svxlink -f       # logs système (bot + SvxLink)
 systemctl restart svx-mumble                 # redémarrer le bot
 ```
 
@@ -97,7 +98,8 @@ svxlink-mumble-bridge/
 │   ├── mumble.conf         sections SvxLink (-> /etc/svxlink/svxlink.d/)
 │   └── svxlink.conf.exemple  exemple complet (valeurs à remplacer)
 ├── systemd/
-│   └── svx-mumble.service
+│   ├── svx-mumble.service
+│   └── svxlink-mumble-bridge.logrotate
 └── docs/
     └── Passerelle-SvxLink-Mumble-Documentation.pdf
 ```

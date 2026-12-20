@@ -29,7 +29,9 @@ echo "Sauvegarde : $D"
 # Service
 systemctl disable --now svx-mumble 2>/dev/null
 rm -f /etc/systemd/system/svx-mumble.service
+rm -f /etc/logrotate.d/svxlink-mumble-bridge
 systemctl daemon-reload
+echo "Note : /var/log/svxlink-mumble-bridge.log est conservé (historique)."
 
 # Sections SvxLink
 CFG_DIR=$(grep -E '^[[:space:]]*CFG_DIR=' "$CONF" | head -n1 | cut -d= -f2- | tr -d '"[:space:]')

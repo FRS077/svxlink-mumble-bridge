@@ -26,7 +26,7 @@ echo " Créateur : FRS077 Romuald - Réseau RNFA - (c) 2026-2027"
 echo "=================================================================="
 
 [ "$(id -u)" -eq 0 ] || { echo "Lancer en root : sudo bash $0"; exit 1; }
-for f in bridge/bridge.py bridge/config.example.ini svxlink/mumble.conf systemd/svx-mumble.service; do
+for f in bridge/bridge.py bridge/config.example.ini svxlink/mumble.conf systemd/svx-mumble.service systemd/svxlink-mumble-bridge.logrotate; do
   [ -f "$SRC/$f" ] || { echo "Fichier manquant : $SRC/$f"; exit 1; }
 done
 [ -f "$CONF" ] || { echo "Introuvable : $CONF (SvxLink est-il installé ?)"; exit 1; }
@@ -171,6 +171,9 @@ listen_port = 10001
 mode = vox
 pty_path = /tmp/svx_mumble_sql
 hangtime_ms = 300
+
+[log]
+file = /var/log/svxlink-mumble-bridge.log
 EOF
   echo "  Configuration créée : $APP/config.ini"
 fi
@@ -193,6 +196,9 @@ echo "=== Étape 5/5 : sauvegarde + service systemd ==="
 BK4=$(sauve avant_service)
 echo "  Sauvegarde : $BK4"
 cp "$SRC/systemd/svx-mumble.service" /etc/systemd/system/svx-mumble.service
+cp "$SRC/systemd/svxlink-mumble-bridge.logrotate" /etc/logrotate.d/svxlink-mumble-bridge
+chmod 644 /etc/logrotate.d/svxlink-mumble-bridge
+touch /var/log/svxlink-mumble-bridge.log && chmod 640 /var/log/svxlink-mumble-bridge.log
 systemctl daemon-reload
 systemctl enable svx-mumble >/dev/null 2>&1
 systemctl restart svx-mumble
@@ -206,6 +212,7 @@ ss -ulpn | grep -E ':1000[01]' | sed 's/^/  /'
 echo
 echo "=================================================================="
 echo " Terminé. Sauvegarde d'origine : $BK1"
+echo " Log du bot     : tail -f /var/log/svxlink-mumble-bridge.log"
 echo " Logs en direct : journalctl -u svx-mumble -u svxlink -f"
 echo " Tout annuler   : sudo bash $SRC/restaurer.sh $BK1"
 echo " Désinstaller   : sudo bash $SRC/desinstaller.sh"
