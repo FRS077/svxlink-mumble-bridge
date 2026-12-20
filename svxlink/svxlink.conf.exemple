@@ -1,0 +1,89 @@
+###########################################################################
+#                                                                         #
+#     Exemple complet de svxlink.conf avec la passerelle Mumble           #
+#     Créateur : FRS077 Romuald - Réseau RNFA - (c) 2026-2027 - MIT            #
+#                                                                         #
+#  À titre d'exemple seulement : installer.sh NE remplace PAS votre       #
+#  svxlink.conf, il ajoute seulement MumbleLogic / MumbleLink /           #
+#  CARD_CHANNELS dans [GLOBAL] et place mumble.conf dans svxlink.d/.      #
+#                                                                         #
+#  Remplacez les valeurs VOTRE_... par les vôtres.                        #
+#                                                                         #
+###########################################################################
+
+[GLOBAL]
+LOGIC_CORE_PATH=/usr/lib/x86_64-linux-gnu/svxlink
+LOGICS=ReflectorLogic,ReflectorLogic2,UsrpLogic,MumbleLogic
+CFG_DIR=svxlink.d
+TIMESTAMP_FORMAT="%c"
+CARD_SAMPLE_RATE=48000
+CARD_CHANNELS=1
+LOCATION_INFO=LocationInfo
+LINKS=UsrpLink,ReflectorBridge,MumbleLink
+
+[ReflectorLogic]
+TYPE=ReflectorV2
+HOSTS=rnfa.fr:5300
+CALLSIGN="VOTRE_INDICATIF_1"
+AUTH_KEY="VOTRE_CLE_1"
+JITTER_BUFFER_DELAY=200
+DEFAULT_TG=59
+MONITOR_TGS=59
+TG_SELECT_TIMEOUT=30
+TG_SELECT_INHIBIT_TIMEOUT=0
+ANNOUNCE_REMOTE_MIN_INTERVAL=300
+NODE_INFO_FILE=/etc/svxlink/node_info.json
+QSY_PENDING_TIMEOUT=15
+
+[ReflectorLogic2]
+TYPE=ReflectorV2
+HOSTS=reflecteur2.exemple.fr:5300
+CALLSIGN="VOTRE_INDICATIF_2"
+AUTH_KEY="VOTRE_CLE_2"
+JITTER_BUFFER_DELAY=200
+DEFAULT_TG=59
+MONITOR_TGS=59
+TG_SELECT_TIMEOUT=30
+TG_SELECT_INHIBIT_TIMEOUT=0
+ANNOUNCE_REMOTE_MIN_INTERVAL=300
+NODE_INFO_FILE=/etc/svxlink/node_info.json
+QSY_PENDING_TIMEOUT=15
+
+[UsrpLink]
+CONNECT_LOGICS=UsrpLogic,ReflectorLogic
+DEFAULT_ACTIVE=1
+TIMEOUT=240
+
+[ReflectorBridge]
+CONNECT_LOGICS=ReflectorLogic,ReflectorLogic2
+DEFAULT_ACTIVE=1
+TIMEOUT=240
+
+[Macros]
+1=EchoLink:9999#
+9=Parrot:0123456789#
+03400=EchoLink:9999#
+
+[LocationInfo]
+CALLSIGN=VOTRE_INDICATIF_APRS
+APRS_SERVER_LIST=franceaprs.zapto.org:10151
+LON_POSITION=VOTRE_LONGITUDE
+LAT_POSITION=VOTRE_LATITUDE
+FREQUENCY=446.000
+FREQUENCY_SEPARATOR="/"
+TX_OFFSET=-600
+NARROW=1
+TX_POWER=8
+ANTENNA_GAIN=6
+ANTENNA_HEIGHT=20m
+ANTENNA_DIR=-1
+PATH=TCPIP*
+BEACON_INTERVAL=10
+STATISTICS_INTERVAL=10
+STATISTICS_LOGIC=SimplexLogic
+COMMENT=SvxLink Node
+PTY_PATH=/dev/shm/aprs_pty
+DEBUG=0
+
+# Les sections [MumbleLogic], [MumbleRx], [MumbleTx] et [MumbleLink]
+# sont dans /etc/svxlink/svxlink.d/mumble.conf (voir svxlink/mumble.conf)

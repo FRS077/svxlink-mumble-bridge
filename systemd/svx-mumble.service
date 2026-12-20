@@ -1,0 +1,17 @@
+# SvxLink <-> Mumble Bridge - FRS077 Romuald - Réseau RNFA - (c) 2026-2027 - MIT
+[Unit]
+Description=Passerelle SvxLink <-> Mumble (RNFA)
+Documentation=file:///opt/svx-mumble/README.md
+After=network-online.target svxlink.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/svx-mumble
+ExecStart=/opt/svx-mumble/venv/bin/python /opt/svx-mumble/bridge.py /opt/svx-mumble/config.ini
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

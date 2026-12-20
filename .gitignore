@@ -1,0 +1,19 @@
+# Fichiers privés : ne jamais publier
+config.ini
+*.key
+*.crt
+*.pem
+svxlink.conf
+!svxlink/svxlink.conf.exemple
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Divers
+*.bak
+*.swp
+*~
+.DS_Store
