@@ -125,6 +125,17 @@ Pour le retirer : `sudo bash dashboard/installer-dashboard.sh --supprimer`.
 
 Les deux exemples se trouvent dans `svxlink/mumble.conf`. Après un changement, redémarrez SvxLink d'abord, puis le bot.
 
+### Régler les volumes
+
+Dans les sections Mumble de SvxLink (`svxlink.d/mumble.conf` ou `svxlink.conf`), en dB, par pas de 3 :
+
+| Sens | Section | Paramètre |
+|---|---|---|
+| Mumble → réseau | `[MumbleRx]` | `PREAMP=0` |
+| Réseau → Mumble | `[MumbleTx]` | `MASTER_GAIN=0` |
+
+Puis `systemctl restart svxlink`. En VOX, monter `PREAMP` rend aussi le squelch plus sensible.
+
 ### Certificat Mumble
 
 `installer.sh` crée un certificat client (`/opt/svx-mumble/bot.crt` et `bot.key`, valable 10 ans) qui sert
@@ -278,6 +289,17 @@ To remove it: `sudo bash dashboard/installer-dashboard.sh --supprimer`.
 | Benefit | Simple | Instant opening, no clipped start of sentences |
 
 Both examples are in `svxlink/mumble.conf`. After a change, restart SvxLink first, then the bot.
+
+### Adjusting volume
+
+In the SvxLink Mumble sections (`svxlink.d/mumble.conf` or `svxlink.conf`), in dB, in steps of 3:
+
+| Direction | Section | Setting |
+|---|---|---|
+| Mumble → network | `[MumbleRx]` | `PREAMP=0` |
+| Network → Mumble | `[MumbleTx]` | `MASTER_GAIN=0` |
+
+Then `systemctl restart svxlink`. With VOX, raising `PREAMP` also makes the squelch more sensitive.
 
 ### Mumble certificate
 
