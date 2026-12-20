@@ -4,6 +4,7 @@
 
 **Créateur / Author : FRS077 Romuald, réseau RNFA / RNFA network**
 📧 Contact : [contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)
+🔗 Dépôt / Repository : [github.com/FRS077/svxlink-mumble-bridge](https://github.com/FRS077/svxlink-mumble-bridge)
 © 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE)
 
 ---
@@ -54,7 +55,7 @@ Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensembl
 ### Installation
 
 ```bash
-git clone https://github.com/VOTRE_COMPTE/svxlink-mumble-bridge.git
+git clone https://github.com/FRS077/svxlink-mumble-bridge.git
 cd svxlink-mumble-bridge
 sudo bash installer.sh
 ```
@@ -69,6 +70,18 @@ L'installateur :
 5. installe le service `svx-mumble` et la rotation du log, puis démarre le bot.
 
 **Une sauvegarde datée est faite avant chaque étape**, dans `/root/sauvegardes/`.
+
+Sans git : bouton **Code → Download ZIP** sur GitHub, puis décompresser sur le serveur.
+
+### Mise à jour
+
+```bash
+cd svxlink-mumble-bridge
+git pull
+sudo bash installer.sh
+```
+
+Vos réglages (`config.ini`), votre certificat et votre `svxlink.conf` sont conservés.
 
 ### Utilisation
 
@@ -176,7 +189,7 @@ Designed for a VPS (OVH or other) running both SvxLink and Mumble.
 ### Installation
 
 ```bash
-git clone https://github.com/VOTRE_COMPTE/svxlink-mumble-bridge.git
+git clone https://github.com/FRS077/svxlink-mumble-bridge.git
 cd svxlink-mumble-bridge
 sudo bash installer.sh
 ```
@@ -191,6 +204,18 @@ The installer:
 5. installs the `svx-mumble` service and log rotation, then starts the bot.
 
 **A dated backup is made before each step**, in `/root/sauvegardes/`.
+
+Without git: **Code → Download ZIP** button on GitHub, then unzip on the server.
+
+### Update
+
+```bash
+cd svxlink-mumble-bridge
+git pull
+sudo bash installer.sh
+```
+
+Your settings (`config.ini`), certificate and `svxlink.conf` are kept.
 
 ### Usage
 
