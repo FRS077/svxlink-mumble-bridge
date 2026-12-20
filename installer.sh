@@ -1,6 +1,6 @@
 #!/bin/bash
 # =========================================================================
-#  SvxLink <-> Mumble Bridge - installation                     v1.0.0
+#  SvxLink <-> Mumble Bridge - installation                     v1.0.1
 #  Créateur : FRS077 Romuald - Réseau RNFA
 #  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT (voir LICENSE)
 #
@@ -12,7 +12,7 @@
 #  Usage :  sudo bash installer.sh
 # =========================================================================
 set -u
-VERSION="1.0.0"
+VERSION="1.0.1"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 BK_ROOT=/root/sauvegardes
 CONF=/etc/svxlink/svxlink.conf
@@ -79,10 +79,17 @@ BK1=$(sauve avant_svxlink)
 echo "  Sauvegarde : $BK1"
 
 # Sections Mumble
-if [ -n "$CFG_DIR" ] && [ -d "$CFG_DIR" ]; then
+if grep -qE '^\[MumbleLogic\]' "$CONF"; then
+  # Sections Mumble déjà présentes dans svxlink.conf : on n'y touche pas
+  echo "  Sections Mumble déjà présentes dans $CONF : conservées telles quelles"
+  if [ -n "$CFG_DIR" ] && [ -f "$CFG_DIR/mumble.conf" ]; then
+    mv "$CFG_DIR/mumble.conf" "$BK1/mumble.conf.doublon"
+    echo "  Doublon $CFG_DIR/mumble.conf retiré (copie dans $BK1)"
+  fi
+elif [ -n "$CFG_DIR" ] && [ -d "$CFG_DIR" ]; then
   cp "$SRC/svxlink/mumble.conf" "$CFG_DIR/mumble.conf"
   echo "  Sections installées dans $CFG_DIR/mumble.conf"
-elif ! grep -q "$MARK_BEGIN" "$CONF"; then
+else
   { echo; echo "$MARK_BEGIN"; cat "$SRC/svxlink/mumble.conf"; echo "$MARK_END"; } >> "$CONF"
   echo "  Sections ajoutées à la fin de $CONF (pas de CFG_DIR)"
 fi

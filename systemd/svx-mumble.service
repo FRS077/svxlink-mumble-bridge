@@ -10,7 +10,7 @@ Type=simple
 WorkingDirectory=/opt/svx-mumble
 ExecStart=/opt/svx-mumble/venv/bin/python /opt/svx-mumble/bridge.py /opt/svx-mumble/config.ini
 Restart=always
-RestartSec=5
+RestartSec=30
 Environment=PYTHONUNBUFFERED=1
 
 [Install]

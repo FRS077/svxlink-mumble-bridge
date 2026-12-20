@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # =========================================================================
-#  SvxLink <-> Mumble Bridge                                    v1.0.0
+#  SvxLink <-> Mumble Bridge                                    v1.0.1
 #  Créateur : FRS077 Romuald - Réseau RNFA
 #  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT (voir LICENSE)
 # =========================================================================
@@ -34,7 +34,7 @@ import sys
 import threading
 import time
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __author__ = "FRS077 Romuald - Réseau RNFA"
 
 DEFAULT_CONFIG = "/opt/svx-mumble/config.ini"
@@ -151,7 +151,7 @@ class PtySquelch:
         for _ in range(2):                     # 2 essais : réouverture si SvxLink a redémarré
             if self.fd is None:
                 try:
-                    self.fd = os.open(self.path, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+                    self.fd = os.open(os.path.realpath(self.path), os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
                     log(f"PTY squelch connecté : {self.path}")
                     self._warned = False
                 except OSError as e:
@@ -217,8 +217,40 @@ mumble = pymumble.Mumble(MUMBLE_HOST, MUMBLE_USER, port=MUMBLE_PORT,
                          password=MUMBLE_PASS, reconnect=True, **cert_args)
 mumble.set_application_string(f"SvxLink-Mumble-Bridge {__version__} (RNFA)")
 mumble.set_receive_sound(True)
+# Refus du serveur Mumble : message clair, puis arrêt (systemd relance après 30 s)
+REJECT_HINTS = {
+    "invalid server password": "mot de passe du serveur incorrect : vérifiez [mumble] password dans config.ini",
+    "wrong certificate or password for existing user": f"le nom « {MUMBLE_USER} » est déjà enregistré avec un autre certificat : "
+                                                       "supprimez l'ancien enregistrement dans Mumble ou changez [mumble] user",
+    "a certificate is required": "le serveur exige un certificat client : vérifiez certfile / keyfile dans config.ini",
+    "banned": "adresse bannie temporairement après trop d'échecs : attendez quelques minutes",
+    "username already in use": f"le nom « {MUMBLE_USER} » est déjà utilisé par un autre client connecté",
+    "server is full": "le serveur Mumble est plein",
+}
+_fatal = {"msg": None}
+
+
+def _thread_hook(args):
+    reason = str(args.exc_value)
+    hint = next((h for k, h in REJECT_HINTS.items() if k in reason.lower()), None)
+    _fatal["msg"] = f"Mumble a refusé la connexion : {reason}" + (f" -> {hint}" if hint else "")
+    log(f"ERREUR : {_fatal['msg']}")
+
+
+threading.excepthook = _thread_hook
+
 mumble.start()
-mumble.is_ready()
+_ready = threading.Event()
+threading.Thread(target=lambda: (mumble.is_ready(), _ready.set()), daemon=True).start()
+_t0 = time.time()
+while not _ready.is_set():
+    if not mumble.is_alive() or _fatal["msg"]:
+        log("Arrêt du bot (nouvel essai automatique dans 30 s)")
+        sys.exit(1)
+    if time.time() - _t0 > 30:
+        log(f"ERREUR : pas de réponse du serveur Mumble {MUMBLE_HOST}:{MUMBLE_PORT} après 30 s")
+        sys.exit(1)
+    time.sleep(0.2)
 log(f"Connecté à Mumble {MUMBLE_HOST}:{MUMBLE_PORT} en tant que {MUMBLE_USER}")
 
 if MUMBLE_CHAN:
@@ -281,6 +313,9 @@ threading.Thread(target=svx_to_mumble, daemon=True).start()
 try:
     while True:
         time.sleep(1)
+        if not mumble.is_alive() or _fatal["msg"]:
+            log("Connexion Mumble perdue : arrêt du bot (nouvel essai automatique dans 30 s)")
+            sys.exit(1)
 except KeyboardInterrupt:
     log("Arrêt demandé")
     mumble.stop()

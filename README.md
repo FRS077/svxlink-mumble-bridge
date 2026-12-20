@@ -5,7 +5,7 @@
 **Créateur / Author : FRS077 Romuald, réseau RNFA / RNFA network**
 📧 Contact : [contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)
 🔗 Dépôt / Repository : [github.com/FRS077/svxlink-mumble-bridge](https://github.com/FRS077/svxlink-mumble-bridge)
-© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE)
+© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE) · Version 1.0.1
 
 ---
 
@@ -82,6 +82,8 @@ sudo bash installer.sh
 ```
 
 Vos réglages (`config.ini`), votre certificat et votre `svxlink.conf` sont conservés.
+Si vous avez mis les sections Mumble directement dans `svxlink.conf`, l'installateur les garde
+et n'ajoute rien dans `svxlink.d/`.
 
 ### Utilisation
 
@@ -94,6 +96,7 @@ systemctl restart svx-mumble                 # redémarrer le bot
 ```
 
 Rejoignez le salon du bot dans Mumble et parlez. Le trafic du réflecteur est joué dans ce salon.
+⚠️ Mumble ne fait entendre que les personnes **du même salon** : pour entendre le bot, soyez dans son salon.
 
 ### Squelch : VOX ou PTY
 
@@ -216,6 +219,8 @@ sudo bash installer.sh
 ```
 
 Your settings (`config.ini`), certificate and `svxlink.conf` are kept.
+If you put the Mumble sections directly in `svxlink.conf`, the installer keeps them
+and adds nothing to `svxlink.d/`.
 
 ### Usage
 
@@ -228,6 +233,7 @@ systemctl restart svx-mumble                 # restart the bot
 ```
 
 Join the bot's channel in Mumble and talk. Reflector traffic is played in that channel.
+⚠️ Mumble only plays audio from users **in the same channel**: join the bot's channel to hear it.
 
 ### Squelch: VOX or PTY
 
