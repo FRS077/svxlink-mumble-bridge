@@ -1,14 +1,19 @@
 # SvxLink ↔ Mumble Bridge
 
-Passerelle audio entre **SvxLink** et un serveur **Mumble**, **sans carte son**.
-Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensemble.
+**🇫🇷 [Français](#-français) · 🇬🇧 [English](#-english)**
 
-**Créateur : FRS077 Romuald, pour le réseau RNFA**
-© 2026-2027 FRS077 Romuald. Distribué sous [licence MIT](LICENSE).
+**Créateur / Author : FRS077 Romuald, réseau RNFA / RNFA network**
+📧 Contact : [contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)
+© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE)
 
 ---
 
-## Principe
+## 🇫🇷 Français
+
+Passerelle audio entre **SvxLink** et un serveur **Mumble**, **sans carte son**.
+Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensemble.
+
+### Principe
 
 ```
   Utilisateurs Mumble
@@ -29,14 +34,24 @@ Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensembl
 - Audio : PCM 16 bits, 48 000 Hz, mono, uniquement en local (127.0.0.1).
 - Deux ports, un par sens (10000 et 10001). Un seul port enverrait le son de SvxLink à SvxLink lui-même.
 
-## Prérequis
+### Fonctionnalités
+
+- Aucune carte son nécessaire, ni réelle ni virtuelle.
+- Squelch au choix : **VOX** (SvxLink) ou **PTY** commandé par le bot (« O » / « Z »).
+- Certificat client du bot créé automatiquement, pour pouvoir l'enregistrer dans Mumble.
+- Fichier log `/var/log/svxlink-mumble-bridge.log` avec rotation automatique.
+- Installation qui **garde votre `svxlink.conf`** et fait une **sauvegarde avant chaque étape**.
+- Retour automatique à l'ancienne config si SvxLink ne redémarre pas.
+- Scripts de restauration et de désinstallation.
+
+### Prérequis
 
 - Debian 11/12/13 ou Ubuntu 22.04/24.04 (x86_64)
 - SvxLink avec le périphérique audio `udp` (version récente)
 - Un serveur Mumble (mumble-server / murmur) joignable
 - Un accès root
 
-## Installation
+### Installation
 
 ```bash
 git clone https://github.com/VOTRE_COMPTE/svxlink-mumble-bridge.git
@@ -51,29 +66,39 @@ L'installateur :
    `CARD_CHANNELS=1` dans `[GLOBAL]`, et copie les sections dans `/etc/svxlink/svxlink.d/mumble.conf` ;
 3. installe Python, pymumble et libopus dans un environnement isolé (`/opt/svx-mumble/venv`) ;
 4. crée la configuration privée `/opt/svx-mumble/config.ini` et le certificat client du bot ;
-5. installe et démarre le service `svx-mumble`.
+5. installe le service `svx-mumble` et la rotation du log, puis démarre le bot.
 
 **Une sauvegarde datée est faite avant chaque étape**, dans `/root/sauvegardes/`.
-Si SvxLink ne redémarre pas, l'ancienne configuration est remise automatiquement.
 
-## Utilisation
+### Utilisation
 
 ```bash
 systemctl status svxlink svx-mumble          # état
 tail -f /var/log/svxlink-mumble-bridge.log   # log du bot en direct
+grep "parle" /var/log/svxlink-mumble-bridge.log   # qui a parlé depuis Mumble
 journalctl -u svx-mumble -u svxlink -f       # logs système (bot + SvxLink)
 systemctl restart svx-mumble                 # redémarrer le bot
 ```
 
 Rejoignez le salon du bot dans Mumble et parlez. Le trafic du réflecteur est joué dans ce salon.
 
-## Certificat Mumble
+### Squelch : VOX ou PTY
 
-`installer.sh` crée un certificat client (`/opt/svx-mumble/bot.crt` et `bot.key`) qui sert
+| | VOX (par défaut) | PTY (commandé par le bot) |
+|---|---|---|
+| `svxlink.d/mumble.conf` | `SQL_DET=VOX` | `SQL_DET=PTY` + `PTY_PATH=/tmp/svx_mumble_sql` |
+| `config.ini` | `mode = vox` | `mode = pty` |
+| Avantage | Simple | Ouverture immédiate, pas de début de phrase coupé |
+
+Les deux exemples se trouvent dans `svxlink/mumble.conf`. Après un changement, redémarrez SvxLink d'abord, puis le bot.
+
+### Certificat Mumble
+
+`installer.sh` crée un certificat client (`/opt/svx-mumble/bot.crt` et `bot.key`, valable 10 ans) qui sert
 d'identité au bot. Pour réserver son nom et lui donner des droits (ACL), enregistrez-le une fois
 depuis un client Mumble administrateur : clic droit sur le bot, puis **Enregistrer**.
 
-## Sauvegardes, restauration, désinstallation
+### Sauvegardes, restauration, désinstallation
 
 ```bash
 sudo bash restaurer.sh                       # liste les sauvegardes
@@ -81,45 +106,172 @@ sudo bash restaurer.sh /root/sauvegardes/<dossier>
 sudo bash desinstaller.sh                    # retire la passerelle (sauvegarde d'abord)
 ```
 
-## Arborescence
+### Documentation
 
-```
-svxlink-mumble-bridge/
-├── README.md
-├── LICENSE
-├── CHANGELOG.md
-├── installer.sh            installation (avec sauvegardes)
-├── restaurer.sh            retour à une sauvegarde
-├── desinstaller.sh         désinstallation propre
-├── bridge/
-│   ├── bridge.py           le bot passerelle
-│   └── config.example.ini  modèle de configuration
-├── svxlink/
-│   ├── mumble.conf         sections SvxLink (-> /etc/svxlink/svxlink.d/)
-│   └── svxlink.conf.exemple  exemple complet (valeurs à remplacer)
-├── systemd/
-│   ├── svx-mumble.service
-│   └── svxlink-mumble-bridge.logrotate
-└── docs/
-    └── Passerelle-SvxLink-Mumble-Documentation.pdf
-```
-
-## Documentation
-
-La documentation complète (réglages, certificat, dépannage, aide-mémoire) est dans
+La documentation complète (réglages, certificat, log, dépannage, aide-mémoire) est dans
 [`docs/Passerelle-SvxLink-Mumble-Documentation.pdf`](docs/Passerelle-SvxLink-Mumble-Documentation.pdf).
 
-## Sécurité
+### Sécurité
 
-- Ne publiez jamais `config.ini`, `bot.key` ni un `svxlink.conf` contenant vos `AUTH_KEY`.
+- Ne publiez jamais `config.ini`, `bot.key` / `bot.crt` ni un `svxlink.conf` contenant vos `AUTH_KEY`.
   Le fichier `.gitignore` les exclut déjà.
 - Les ports 10000 et 10001 n'écoutent que sur 127.0.0.1 : ne les ouvrez pas dans le pare-feu.
 
-## Auteur et licence
+### Auteur et licence
 
 **FRS077 Romuald, réseau RNFA**. Copyright © 2026-2027 FRS077 Romuald.
 
 Projet sous licence MIT : vous pouvez l'utiliser, le modifier et le redistribuer, à condition de
 **conserver la mention du créateur et la licence**.
 
-Merci de signaler les bugs et suggestions dans l'onglet *Issues* du dépôt.
+Contact : **[contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)**
+
+Merci de signaler les bugs et suggestions dans l'onglet *Issues* du dépôt, ou par e-mail.
+
+---
+
+## 🇬🇧 English
+
+Audio bridge between **SvxLink** and a **Mumble** server, **without any sound card**.
+Designed for a VPS (OVH or other) running both SvxLink and Mumble.
+
+### How it works
+
+```
+  Mumble users
+          │  (Opus, port 64738)
+          ▼
+  "RNFA-GW" bot  (bridge.py, svx-mumble service)
+     │ sends to 127.0.0.1:10000            ▲ receives on 127.0.0.1:10001
+     ▼                                      │
+  SvxLink  [MumbleRx]  ──  MumbleLogic  ──  [MumbleTx]
+                              │
+                         MumbleLink
+                              │
+                       ReflectorLogic  (reflector, TG 59)
+```
+
+- SvxLink uses its **UDP audio device** (`AUDIO_DEV=udp:…`) instead of a sound card.
+- A Python bot ([pymumble](https://github.com/azlux/pymumble)) connects to Mumble and bridges the audio.
+- Audio: 16-bit PCM, 48,000 Hz, mono, local only (127.0.0.1).
+- Two ports, one per direction (10000 and 10001). With a single port, SvxLink would send its audio back to itself.
+
+### Features
+
+- No sound card needed, real or virtual.
+- Choice of squelch: **VOX** (SvxLink) or **PTY** controlled by the bot ("O" / "Z").
+- Bot client certificate created automatically, so the bot can be registered on Mumble.
+- Log file `/var/log/svxlink-mumble-bridge.log` with automatic rotation.
+- The installer **keeps your `svxlink.conf`** and **makes a backup before each step**.
+- Automatic rollback if SvxLink fails to restart.
+- Restore and uninstall scripts.
+
+### Requirements
+
+- Debian 11/12/13 or Ubuntu 22.04/24.04 (x86_64)
+- SvxLink with the `udp` audio device (recent version)
+- A reachable Mumble server (mumble-server / murmur)
+- Root access
+
+### Installation
+
+```bash
+git clone https://github.com/VOTRE_COMPTE/svxlink-mumble-bridge.git
+cd svxlink-mumble-bridge
+sudo bash installer.sh
+```
+
+The installer:
+
+1. asks for the Mumble settings (address, port, bot name, password, channel);
+2. **keeps your `svxlink.conf`**: it only adds `MumbleLogic`, `MumbleLink` and
+   `CARD_CHANNELS=1` to `[GLOBAL]`, and copies the sections to `/etc/svxlink/svxlink.d/mumble.conf`;
+3. installs Python, pymumble and libopus in an isolated environment (`/opt/svx-mumble/venv`);
+4. creates the private configuration `/opt/svx-mumble/config.ini` and the bot client certificate;
+5. installs the `svx-mumble` service and log rotation, then starts the bot.
+
+**A dated backup is made before each step**, in `/root/sauvegardes/`.
+
+### Usage
+
+```bash
+systemctl status svxlink svx-mumble          # status
+tail -f /var/log/svxlink-mumble-bridge.log   # live bot log
+grep "parle" /var/log/svxlink-mumble-bridge.log   # who talked from Mumble
+journalctl -u svx-mumble -u svxlink -f       # system logs (bot + SvxLink)
+systemctl restart svx-mumble                 # restart the bot
+```
+
+Join the bot's channel in Mumble and talk. Reflector traffic is played in that channel.
+
+### Squelch: VOX or PTY
+
+| | VOX (default) | PTY (controlled by the bot) |
+|---|---|---|
+| `svxlink.d/mumble.conf` | `SQL_DET=VOX` | `SQL_DET=PTY` + `PTY_PATH=/tmp/svx_mumble_sql` |
+| `config.ini` | `mode = vox` | `mode = pty` |
+| Benefit | Simple | Instant opening, no clipped start of sentences |
+
+Both examples are in `svxlink/mumble.conf`. After a change, restart SvxLink first, then the bot.
+
+### Mumble certificate
+
+`installer.sh` creates a client certificate (`/opt/svx-mumble/bot.crt` and `bot.key`, valid 10 years) that
+serves as the bot's identity. To reserve its name and give it rights (ACL), register it once
+from a Mumble admin client: right-click the bot, then **Register**.
+
+### Backup, restore, uninstall
+
+```bash
+sudo bash restaurer.sh                       # list backups
+sudo bash restaurer.sh /root/sauvegardes/<folder>
+sudo bash desinstaller.sh                    # remove the bridge (backup first)
+```
+
+### Documentation
+
+The full documentation (settings, certificate, log, troubleshooting, cheat sheet) is in
+[`docs/Passerelle-SvxLink-Mumble-Documentation.pdf`](docs/Passerelle-SvxLink-Mumble-Documentation.pdf) (in French).
+
+### Security
+
+- Never publish `config.ini`, `bot.key` / `bot.crt`, or a `svxlink.conf` containing your `AUTH_KEY`s.
+  The `.gitignore` file already excludes them.
+- Ports 10000 and 10001 listen on 127.0.0.1 only: do not open them in the firewall.
+
+### Author and license
+
+**FRS077 Romuald, RNFA network**. Copyright © 2026-2027 FRS077 Romuald.
+
+MIT licensed project: you may use, modify and redistribute it, provided that you
+**keep the author credit and the license**.
+
+Contact: **[contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)**
+
+Please report bugs and suggestions in the repository's *Issues* tab, or by e-mail.
+
+---
+
+## 📁 Arborescence / Repository layout
+
+```
+svxlink-mumble-bridge/
+├── README.md
+├── LICENSE
+├── CHANGELOG.md
+├── .gitignore
+├── installer.sh            installation (avec sauvegardes / with backups)
+├── restaurer.sh            restauration / restore
+├── desinstaller.sh         désinstallation / uninstall
+├── bridge/
+│   ├── bridge.py           le bot / the bot
+│   └── config.example.ini  modèle de configuration / config template
+├── svxlink/
+│   ├── mumble.conf         sections SvxLink (-> /etc/svxlink/svxlink.d/)
+│   └── svxlink.conf.exemple  exemple complet / full example
+├── systemd/
+│   ├── svx-mumble.service
+│   └── svxlink-mumble-bridge.logrotate
+└── docs/
+    └── Passerelle-SvxLink-Mumble-Documentation.pdf
+```
