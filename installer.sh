@@ -1,6 +1,6 @@
 #!/bin/bash
 # =========================================================================
-#  SvxLink <-> Mumble Bridge - installation                     v1.1.0
+#  SvxLink <-> Mumble Bridge - installation
 #  Créateur : FRS077 Romuald - Réseau RNFA
 #  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT (voir LICENSE)
 #
@@ -12,7 +12,7 @@
 #  Usage :  sudo bash installer.sh
 # =========================================================================
 set -u
-VERSION="1.1.0"
+VERSION="$(cat "$(dirname "$0")/VERSION" 2>/dev/null || echo "?")"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 BK_ROOT=/root/sauvegardes
 CONF=/etc/svxlink/svxlink.conf
@@ -67,9 +67,33 @@ if [ -f "$APP/config.ini" ]; then
 else
   read -r -p "  Adresse du serveur Mumble [127.0.0.1] : " M_HOST; M_HOST=${M_HOST:-127.0.0.1}
   read -r -p "  Port Mumble [64738] : " M_PORT;               M_PORT=${M_PORT:-64738}
-  read -r -p "  Nom du bot dans Mumble [RNFA-GW] : " M_USER;  M_USER=${M_USER:-RNFA-GW}
+  read -r -p "  Nom du bot dans Mumble [SvxLink-GW] : " M_USER;  M_USER=${M_USER:-SvxLink-GW}
   read -r -s -p "  Mot de passe du serveur Mumble (caché) : " M_PASS; echo
   read -r -p "  Salon à rejoindre (vide = racine) : " M_CHAN
+fi
+
+
+# Logique SvxLink à relier à Mumble (nouvelle installation seulement)
+LINK_LOGIC=""; MUTE_FIRST="non"
+ALREADY=0
+grep -qE '^\[MumbleLogic\]' "$CONF" && ALREADY=1
+[ -n "$CFG_DIR" ] && [ -f "$CFG_DIR/mumble.conf" ] && ALREADY=1
+if [ "$ALREADY" -eq 0 ]; then
+  LOGIC_LIST=$(grep -E '^LOGICS=' "$CONF" | head -n1 | cut -d= -f2- | tr -d '"[:space:]' | tr ',' '\n' | grep -v '^MumbleLogic$' | grep .)
+  DEFAULT_LOGIC=$(echo "$LOGIC_LIST" | grep -i reflector | head -n1)
+  [ -z "$DEFAULT_LOGIC" ] && DEFAULT_LOGIC=$(echo "$LOGIC_LIST" | head -n1)
+  echo
+  echo "  Logiques SvxLink trouvées : $(echo $LOGIC_LIST)"
+  read -r -p "  Logique à relier à Mumble [${DEFAULT_LOGIC:-ReflectorLogic}] : " LINK_LOGIC
+  LINK_LOGIC=${LINK_LOGIC:-${DEFAULT_LOGIC:-ReflectorLogic}}
+  if ! grep -qE "^\[$LINK_LOGIC\]" "$CONF"; then
+    echo "  !! Section [$LINK_LOGIC] introuvable dans $CONF : vérifiez le nom."; exit 1
+  fi
+  echo
+  echo "  Conseillé : MUTE_FIRST_TX_LOC=0 dans [$LINK_LOGIC]. Sans ce réglage, SvxLink coupe"
+  echo "  le 1er passage après une resélection du TG (il faut un « coup de PTT » avant de parler)."
+  read -r -p "  Ajouter MUTE_FIRST_TX_LOC=0 dans [$LINK_LOGIC] ? (oui/non) [non] : " MUTE_FIRST
+  MUTE_FIRST=${MUTE_FIRST:-non}
 fi
 
 # ------------------------------------------------------------------------
@@ -87,11 +111,21 @@ if grep -qE '^\[MumbleLogic\]' "$CONF"; then
     echo "  Doublon $CFG_DIR/mumble.conf retiré (copie dans $BK1)"
   fi
 elif [ -n "$CFG_DIR" ] && [ -d "$CFG_DIR" ]; then
-  cp "$SRC/svxlink/mumble.conf" "$CFG_DIR/mumble.conf"
-  echo "  Sections installées dans $CFG_DIR/mumble.conf"
+  sed "s/^CONNECT_LOGICS=MumbleLogic,.*/CONNECT_LOGICS=MumbleLogic,$LINK_LOGIC/" "$SRC/svxlink/mumble.conf" > "$CFG_DIR/mumble.conf"
+  echo "  Sections installées dans $CFG_DIR/mumble.conf (Mumble relié à $LINK_LOGIC)"
 else
-  { echo; echo "$MARK_BEGIN"; cat "$SRC/svxlink/mumble.conf"; echo "$MARK_END"; } >> "$CONF"
-  echo "  Sections ajoutées à la fin de $CONF (pas de CFG_DIR)"
+  { echo; echo "$MARK_BEGIN"; sed "s/^CONNECT_LOGICS=MumbleLogic,.*/CONNECT_LOGICS=MumbleLogic,$LINK_LOGIC/" "$SRC/svxlink/mumble.conf"; echo "$MARK_END"; } >> "$CONF"
+  echo "  Sections ajoutées à la fin de $CONF (pas de CFG_DIR, Mumble relié à $LINK_LOGIC)"
+fi
+
+# MUTE_FIRST_TX_LOC=0 dans la logique reliée (si demandé)
+if [ "$MUTE_FIRST" = "oui" ] && [ -n "$LINK_LOGIC" ]; then
+  if awk -v S="[$LINK_LOGIC]" '$0==S{f=1;next} /^\[/{f=0} f&&/^MUTE_FIRST_TX_LOC=/{x=1} END{exit x}' "$CONF"; then
+    sed -i "/^\[$LINK_LOGIC\]$/a MUTE_FIRST_TX_LOC=0" "$CONF"
+  else
+    sed -i "/^\[$LINK_LOGIC\]$/,/^\[/ s/^MUTE_FIRST_TX_LOC=.*/MUTE_FIRST_TX_LOC=0/" "$CONF"
+  fi
+  echo "  MUTE_FIRST_TX_LOC=0 réglé dans [$LINK_LOGIC]"
 fi
 
 # [GLOBAL] : LOGICS, LINKS, CARD_SAMPLE_RATE, CARD_CHANNELS
@@ -148,10 +182,11 @@ BK3=$(sauve avant_bot)
 echo "  Sauvegarde : $BK3"
 cp "$SRC/bridge/bridge.py" "$APP/bridge.py"
 cp "$SRC/bridge/config.example.ini" "$APP/config.example.ini"
-for doc in README.md LICENSE CHANGELOG.md; do
+for doc in README.md LICENSE CHANGELOG.md VERSION; do
   [ -f "$SRC/$doc" ] && cp "$SRC/$doc" "$APP/"
 done
 chmod 755 "$APP/bridge.py"
+echo "$SRC" > "$APP/source_dir"
 
 if [ ! -f "$APP/config.ini" ]; then
   cat > "$APP/config.ini" <<EOF
@@ -172,12 +207,14 @@ rx_host = 127.0.0.1
 rx_port = 10000
 listen_host = 127.0.0.1
 listen_port = 10001
+continuous_audio = yes
 
 [squelch]
-# vox ou pty (voir la documentation, chapitre 6)
-mode = vox
+# pty (conseillé) ou vox : doit correspondre à SQL_DET de [MumbleRx]
+mode = pty
 pty_path = /tmp/svx_mumble_sql
-hangtime_ms = 300
+hangtime_ms = 600
+min_tx_ms = 2500
 
 [log]
 file = /var/log/svxlink-mumble-bridge.log
@@ -188,10 +225,10 @@ chmod 600 "$APP/config.ini"
 
 if [ ! -f "$APP/bot.crt" ] || [ ! -f "$APP/bot.key" ]; then
   CN=$(grep -E '^[[:space:]]*user[[:space:]]*=' "$APP/config.ini" | head -n1 | cut -d= -f2- | xargs)
-  echo "  Création du certificat client du bot (CN=${CN:-RNFA-GW}, 10 ans)"
+  echo "  Création du certificat client du bot (CN=${CN:-SvxLink-GW}, 10 ans)"
   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
     -keyout "$APP/bot.key" -out "$APP/bot.crt" \
-    -subj "/CN=${CN:-RNFA-GW}/O=RNFA" 2>/dev/null
+    -subj "/CN=${CN:-SvxLink-GW}/O=SvxLink-Mumble-Bridge" 2>/dev/null
   chmod 600 "$APP/bot.key" "$APP/bot.crt"
 else
   echo "  Certificat existant conservé ($APP/bot.crt)"
@@ -222,5 +259,6 @@ echo " Terminé. Sauvegarde d'origine : $BK1"
 echo " Log du bot     : tail -f /var/log/svxlink-mumble-bridge.log"
 echo " Logs en direct : journalctl -u svx-mumble -u svxlink -f"
 echo " Tout annuler   : sudo bash $SRC/restaurer.sh $BK1"
+echo " Mettre à jour  : sudo bash $SRC/mettre-a-jour.sh"
 echo " Désinstaller   : sudo bash $SRC/desinstaller.sh"
 echo "=================================================================="

@@ -5,5 +5,5 @@ require __DIR__ . '/lib.php';
 start_session();
 $_SESSION = [];
 session_destroy();
-header('Location: ./');
+header('Location: ' . (!empty($CFG['public_view']) ? './' : 'admin.php'));
 exit;

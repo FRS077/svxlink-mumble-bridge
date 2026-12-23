@@ -5,14 +5,14 @@
 **Créateur / Author : FRS077 Romuald, réseau RNFA / RNFA network**
 📧 Contact : [contact.amc62@orange.fr](mailto:contact.amc62@orange.fr)
 🔗 Dépôt / Repository : [github.com/FRS077/svxlink-mumble-bridge](https://github.com/FRS077/svxlink-mumble-bridge)
-© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE) · Version 1.1.0
+© 2026-2027 FRS077 Romuald. [Licence MIT / MIT License](LICENSE) · Version 1.4.0
 
 ---
 
 ## 🇫🇷 Français
 
 Passerelle audio entre **SvxLink** et un serveur **Mumble**, **sans carte son**.
-Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensemble.
+Prévue pour un serveur Linux ou un VPS sur lequel SvxLink et Mumble tournent ensemble.
 
 ### Principe
 
@@ -20,7 +20,7 @@ Prévue pour un VPS (OVH ou autre) sur lequel SvxLink et Mumble tournent ensembl
   Utilisateurs Mumble
           │  (Opus, port 64738)
           ▼
-  Bot « RNFA-GW »  (bridge.py, service svx-mumble)
+  Bot « SvxLink-GW »  (bridge.py, service svx-mumble)
      │ envoie vers 127.0.0.1:10000         ▲ reçoit sur 127.0.0.1:10001
      ▼                                      │
   SvxLink  [MumbleRx]  ──  MumbleLogic  ──  [MumbleTx]
@@ -79,11 +79,14 @@ Sans git : bouton **Code → Download ZIP** sur GitHub, puis décompresser sur l
 
 ```bash
 cd svxlink-mumble-bridge
-git pull
-sudo bash installer.sh
+sudo bash mettre-a-jour.sh              # met à jour le bot et le dashboard
+sudo bash mettre-a-jour.sh --verifier   # affiche seulement les versions
 ```
 
-Vos réglages (`config.ini`), votre certificat et votre `svxlink.conf` sont conservés.
+Le script récupère la dernière version sur GitHub (git, ou archive si pas de git), fait une
+sauvegarde, puis met à jour le bot et le dashboard. Il ne touche pas à `svxlink.conf`, au
+certificat ni aux identifiants, et ajoute seulement les nouveaux réglages absents de `config.ini`.
+Seul le bot redémarre. Le dashboard signale aussi quand une nouvelle version est disponible.
 Si vous avez mis les sections Mumble directement dans `svxlink.conf`, l'installateur les garde
 et n'ajoute rien dans `svxlink.d/`.
 
@@ -102,7 +105,12 @@ Rejoignez le salon du bot dans Mumble et parlez. Le trafic du réflecteur est jo
 
 ### Dashboard web
 
-Petit tableau de bord PHP pour surveiller et piloter la passerelle depuis un navigateur.
+Petit tableau de bord PHP en deux parties :
+
+- **`index.php`** : page **publique** en lecture seule, sans mot de passe (état de la passerelle,
+  passages du jour, derniers à parler). Option, activée par défaut.
+- **`admin.php`** : **administration** protégée par mot de passe (démarrer, arrêter, redémarrer,
+  statut, journal complet) et, en option, bouton **« Mettre à jour »**.
 
 ![Dashboard](docs/dashboard.png)
 
@@ -111,17 +119,19 @@ sudo bash dashboard/installer-dashboard.sh
 ```
 
 L'installateur demande le dossier web (par défaut `/var/www/html/mumble-bridge`), l'identifiant
-et le mot de passe, puis fait une sauvegarde avant chaque étape. Le serveur web reçoit le droit
+et le mot de passe, la page publique (oui par défaut) et la mise à jour depuis le dashboard
+(**non** par défaut), puis fait une sauvegarde avant chaque étape. La mise à jour depuis le
+dashboard n'est acceptée que si le script et ses dossiers ne sont modifiables que par root. Le serveur web reçoit le droit
 de lancer **uniquement** 4 commandes : démarrer, arrêter et redémarrer le bot, et redémarrer SvxLink.
 Pour le retirer : `sudo bash dashboard/installer-dashboard.sh --supprimer`.
 
 ### Squelch : VOX ou PTY
 
-| | VOX (par défaut) | PTY (commandé par le bot) |
+| | VOX | PTY (par défaut, commandé par le bot) |
 |---|---|---|
 | `svxlink.d/mumble.conf` | `SQL_DET=VOX` | `SQL_DET=PTY` + `PTY_PATH=/tmp/svx_mumble_sql` |
 | `config.ini` | `mode = vox` | `mode = pty` |
-| Avantage | Simple | Ouverture immédiate, pas de début de phrase coupé |
+| Avantage | Simple | Conseillé : net, jamais bloqué, durée minimale anti PTT court |
 
 Les deux exemples se trouvent dans `svxlink/mumble.conf`. Après un changement, redémarrez SvxLink d'abord, puis le bot.
 
@@ -135,6 +145,20 @@ Dans les sections Mumble de SvxLink (`svxlink.d/mumble.conf` ou `svxlink.conf`),
 | Réseau → Mumble | `[MumbleTx]` | `MASTER_GAIN=0` |
 
 Puis `systemctl restart svxlink`. En VOX, monter `PREAMP` rend aussi le squelch plus sensible.
+
+### Réglages conseillés côté réflecteur
+
+Dans vos sections `[ReflectorLogic…]` de `svxlink.conf` :
+
+```ini
+MUTE_FIRST_TX_LOC=0
+```
+
+Sans ce réglage, SvxLink coupe le premier passage après une resélection du TG (au bout de
+`TG_SELECT_TIMEOUT` sans trafic) : il faut alors un « coup de PTT » avant de parler.
+
+Si votre réflecteur bannit les PTT trop courts (protection anti-PTT intempestif), gardez le
+squelch **PTY** avec `min_tx_ms = 2500` : aucun passage venant de Mumble ne dure moins de 2,5 s.
 
 ### Certificat Mumble
 
@@ -177,7 +201,7 @@ Merci de signaler les bugs et suggestions dans l'onglet *Issues* du dépôt, ou 
 ## 🇬🇧 English
 
 Audio bridge between **SvxLink** and a **Mumble** server, **without any sound card**.
-Designed for a VPS (OVH or other) running both SvxLink and Mumble.
+Designed for a Linux server or VPS running both SvxLink and Mumble.
 
 ### How it works
 
@@ -185,7 +209,7 @@ Designed for a VPS (OVH or other) running both SvxLink and Mumble.
   Mumble users
           │  (Opus, port 64738)
           ▼
-  "RNFA-GW" bot  (bridge.py, svx-mumble service)
+  "SvxLink-GW" bot  (bridge.py, svx-mumble service)
      │ sends to 127.0.0.1:10000            ▲ receives on 127.0.0.1:10001
      ▼                                      │
   SvxLink  [MumbleRx]  ──  MumbleLogic  ──  [MumbleTx]
@@ -244,11 +268,14 @@ Without git: **Code → Download ZIP** button on GitHub, then unzip on the serve
 
 ```bash
 cd svxlink-mumble-bridge
-git pull
-sudo bash installer.sh
+sudo bash mettre-a-jour.sh              # updates the bot and the dashboard
+sudo bash mettre-a-jour.sh --verifier   # only shows the versions
 ```
 
-Your settings (`config.ini`), certificate and `svxlink.conf` are kept.
+The script fetches the latest version from GitHub (git, or archive without git), makes a
+backup, then updates the bot and the dashboard. It does not touch `svxlink.conf`, the
+certificate or the credentials, and only adds new settings missing from `config.ini`.
+Only the bot restarts. The dashboard also shows when a new version is available.
 If you put the Mumble sections directly in `svxlink.conf`, the installer keeps them
 and adds nothing to `svxlink.d/`.
 
@@ -267,7 +294,12 @@ Join the bot's channel in Mumble and talk. Reflector traffic is played in that c
 
 ### Web dashboard
 
-A small PHP dashboard to monitor and control the bridge from a browser.
+A small PHP dashboard in two parts:
+
+- **`index.php`**: read-only **public** page, no password (bridge status, today's traffic,
+  last talkers). Optional, enabled by default.
+- **`admin.php`**: password-protected **administration** (start, stop, restart, status,
+  full log) and, optionally, an **"Update"** button.
 
 ![Dashboard](docs/dashboard.png)
 
@@ -276,17 +308,19 @@ sudo bash dashboard/installer-dashboard.sh
 ```
 
 The installer asks for the web folder (default `/var/www/html/mumble-bridge`), the login and the
-password, and makes a backup before each step. The web server is allowed to run **only** 4 commands:
+password, the public page (yes by default) and updates from the dashboard (**no** by default),
+and makes a backup before each step. Updating from the dashboard is only accepted when the
+script and its folders can only be modified by root. The web server is allowed to run **only** 4 commands:
 start, stop and restart the bot, and restart SvxLink.
 To remove it: `sudo bash dashboard/installer-dashboard.sh --supprimer`.
 
 ### Squelch: VOX or PTY
 
-| | VOX (default) | PTY (controlled by the bot) |
+| | VOX | PTY (default, controlled by the bot) |
 |---|---|---|
 | `svxlink.d/mumble.conf` | `SQL_DET=VOX` | `SQL_DET=PTY` + `PTY_PATH=/tmp/svx_mumble_sql` |
 | `config.ini` | `mode = vox` | `mode = pty` |
-| Benefit | Simple | Instant opening, no clipped start of sentences |
+| Benefit | Simple | Recommended: clean, never stuck, minimum duration against short PTT |
 
 Both examples are in `svxlink/mumble.conf`. After a change, restart SvxLink first, then the bot.
 
@@ -300,6 +334,20 @@ In the SvxLink Mumble sections (`svxlink.d/mumble.conf` or `svxlink.conf`), in d
 | Network → Mumble | `[MumbleTx]` | `MASTER_GAIN=0` |
 
 Then `systemctl restart svxlink`. With VOX, raising `PREAMP` also makes the squelch more sensitive.
+
+### Recommended reflector settings
+
+In your `[ReflectorLogic…]` sections of `svxlink.conf`:
+
+```ini
+MUTE_FIRST_TX_LOC=0
+```
+
+Without it, SvxLink mutes the first transmission after the TG is selected again (after
+`TG_SELECT_TIMEOUT` without traffic): users must "kerchunk" before talking.
+
+If your reflector bans very short PTTs (anti-kerchunk protection), keep the **PTY** squelch
+with `min_tx_ms = 2500`: no transmission coming from Mumble lasts less than 2.5 s.
 
 ### Mumble certificate
 
@@ -347,12 +395,15 @@ svxlink-mumble-bridge/
 ├── LICENSE
 ├── CHANGELOG.md
 ├── .gitignore
+├── VERSION
 ├── installer.sh            installation (avec sauvegardes / with backups)
+├── mettre-a-jour.sh        mise à jour depuis GitHub / update from GitHub
 ├── restaurer.sh            restauration / restore
 ├── desinstaller.sh         désinstallation / uninstall
 ├── dashboard/              dashboard web PHP / PHP web dashboard
 │   ├── installer-dashboard.sh
-│   ├── index.php, api.php, lib.php, logout.php
+│   ├── index.php (public), admin.php (administration)
+│   ├── api.php, lib.php, logout.php
 │   ├── config.example.php
 │   └── assets/ (style.css, app.js)
 ├── bridge/
@@ -366,5 +417,6 @@ svxlink-mumble-bridge/
 │   └── svxlink-mumble-bridge.logrotate
 └── docs/
     ├── Passerelle-SvxLink-Mumble-Documentation.pdf
-    └── dashboard.png
+    ├── dashboard.png
+    └── dashboard-public.png
 ```

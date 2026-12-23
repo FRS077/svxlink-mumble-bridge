@@ -18,11 +18,32 @@ function out(array $d, int $code = 200): void
     exit;
 }
 
+$do = $_GET['do'] ?? $_POST['do'] ?? '';
+
+// Vue publique (lecture seule, sans identifiant) si l'option est activée
+if ($do === 'public') {
+    if (empty($CFG['public_view'])) {
+        out(['error' => 'Page publique désactivée.'], 403);
+    }
+    $sum = bridge_summary();
+    $sum['last_event'] = '';
+    $sum['resolved'] = '';
+    $v = version_info();
+    unset($v['command']);
+    $svc = fn($n) => ['active' => service_state($n)['active']];
+    out([
+        'time'     => date('Y-m-d H:i:s'),
+        'services' => ['bot' => $svc($CFG['bot_service']), 'svxlink' => $svc($CFG['svxlink_service']),
+                       'mumble' => $svc($CFG['mumble_service'])],
+        'summary'  => $sum,
+        'versions' => $v,
+        'log'      => array_slice(public_log(tail_lines($CFG['log_file'], 400)), -60),
+    ]);
+}
+
 if (!is_logged()) {
     out(['error' => 'Session expirée, reconnectez-vous.'], 401);
 }
-
-$do = $_GET['do'] ?? $_POST['do'] ?? '';
 
 if ($do === 'state') {
     $filter = $_GET['filter'] ?? 'all';
@@ -42,8 +63,13 @@ if ($do === 'state') {
             'mumble'  => service_state($CFG['mumble_service']),
         ],
         'summary'  => bridge_summary(),
+        'versions' => version_info() + ['can_update' => update_allowed()],
         'log'      => $log,
     ]);
+}
+
+if ($do === 'update_log') {
+    out(update_log_text());
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !check_csrf($_POST['csrf'] ?? null)) {
@@ -52,6 +78,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !check_csrf($_POST['csrf'] ?? null)
 
 if ($do === 'action') {
     [$ok, $msg] = service_action((string) ($_POST['target'] ?? ''), (string) ($_POST['action'] ?? ''));
+    out(['ok' => $ok, 'message' => $msg], $ok ? 200 : 500);
+}
+
+if ($do === 'update') {
+    [$ok, $msg] = start_update();
     out(['ok' => $ok, 'message' => $msg], $ok ? 200 : 500);
 }
 

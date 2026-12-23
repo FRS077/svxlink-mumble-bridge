@@ -1,69 +1,111 @@
 // SvxLink <-> Mumble Bridge - Dashboard - FRS077 Romuald - Réseau RNFA - (c) 2026-2027 - MIT
+// Une seule page de script pour la page publique (index.php) et l'administration (admin.php).
 (() => {
   'use strict';
   const main = document.querySelector('main.wrap');
   if (!main) return;
-  const CSRF = main.dataset.csrf;
+  const MODE = main.dataset.mode || 'admin';           // 'public' ou 'admin'
+  const ADMIN = MODE === 'admin';
+  const CSRF = main.dataset.csrf || '';
   const REFRESH = Math.max(2, parseInt(main.dataset.refresh || '5', 10)) * 1000;
   const $ = (id) => document.getElementById(id);
+  const has = (id) => !!$(id);
   let filter = 'all';
   let busy = false;
+  let updTimer = null;
 
   function toast(msg, kind) {
+    if (!has('toast')) return;
     const t = $('toast');
     t.textContent = msg;
     t.className = 'toast ' + (kind || '');
     clearTimeout(t._h);
-    t._h = setTimeout(() => t.classList.add('hidden'), 5000);
+    t._h = setTimeout(() => t.classList.add('hidden'), 6000);
   }
 
   function setBadge(key, st) {
+    if (!has('b-' + key)) return;
     const b = $('b-' + key);
     b.textContent = st.active || '?';
     b.className = 'badge ' + (st.active || '');
-    $('t-' + key).textContent = st.since ? 'Depuis : ' + st.since : '';
+    if (has('t-' + key)) $('t-' + key).textContent = st.since ? 'Depuis : ' + st.since : '';
   }
 
-  function render(d) {
-    $('clock').textContent = d.time;
-    setBadge('bot', d.services.bot);
-    setBadge('svxlink', d.services.svxlink);
-    setBadge('mumble', d.services.mumble);
-
-    const s = d.summary;
-    const botUp = d.services.bot.active === 'active' && s.mumble === 'connecté';
-    $('dot').className = 'dot ' + (botUp ? 'on' : 'off');
-    const m = $('s-mumble');
-    m.textContent = d.services.bot.active !== 'active' ? 'ARRÊTÉ' : (s.mumble === 'connecté' ? 'EN LIGNE' : 'HORS LIGNE');
-    m.className = 'value ' + (botUp ? 'good' : 'bad');
-    $('s-user').textContent = s.user !== '?' ? 'Nom : ' + s.user + ' · v' + s.version : '';
-    $('s-tx').textContent = s.tx_today;
-    $('s-rx').textContent = s.rx_today;
-    $('s-lastrx').textContent = s.last_rx ? 'Dernier : ' + s.last_rx.slice(11) : '';
-    const e = $('s-err');
-    e.textContent = s.err_today;
-    e.className = 'value ' + (s.err_today > 0 ? 'bad' : '');
-    $('s-squelch').textContent = 'Squelch : ' + s.squelch;
-
+  function renderTalkers(list) {
     const ul = $('talkers');
     ul.replaceChildren();
-    if (!s.talkers.length) {
+    if (!list.length) {
       const li = document.createElement('li');
       li.className = 'muted';
       li.textContent = 'Personne pour le moment.';
       ul.append(li);
     }
-    for (const t of s.talkers) {
+    for (const t of list) {
       const li = document.createElement('li');
       const who = document.createElement('span');
       who.className = 'who';
-      who.textContent = t.name;
+      who.textContent = t.name;                 // texte brut : pas d'injection HTML
       const when = document.createElement('span');
       when.className = 'muted';
       when.textContent = t.time;
       li.append(who, when);
       ul.append(li);
     }
+  }
+
+  function renderLog(lines) {
+    if (has('pause') && $('pause').checked) return;
+    const box = $('log');
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.replaceChildren(...lines.map((l) => {
+      const div = document.createElement('div');
+      div.className = l.c;
+      div.textContent = l.t;
+      return div;
+    }));
+    const auto = has('autoscroll') ? $('autoscroll').checked : true;
+    if (auto && (atBottom || box.dataset.first !== '1')) {
+      box.scrollTop = box.scrollHeight;
+      box.dataset.first = '1';
+    }
+  }
+
+  function render(d) {
+    $('clock').textContent = d.time;
+    const s = d.summary;
+    const sv = d.services;
+    const botUp = sv.bot.active === 'active' && s.mumble === 'connecté';
+    $('dot').className = 'dot ' + (botUp ? 'on' : 'off');
+    const m = $('s-mumble');
+    m.textContent = sv.bot.active !== 'active' ? 'ARRÊTÉ' : (s.mumble === 'connecté' ? 'EN LIGNE' : 'HORS LIGNE');
+    m.className = 'value ' + (botUp ? 'good' : 'bad');
+    $('s-user').textContent = s.user !== '?' ? 'Nom : ' + s.user : '';
+    $('s-tx').textContent = s.tx_today;
+    $('s-rx').textContent = s.rx_today;
+    $('s-lastrx').textContent = s.last_rx ? 'Dernier : ' + s.last_rx.slice(11) : '';
+    $('s-squelch').textContent = 'Squelch : ' + s.squelch;
+    renderTalkers(s.talkers);
+
+    const v = d.versions || {};
+    $('v-foot').textContent = 'Bot v' + (v.installed || '?') + ' · Dashboard v' + (v.dashboard || '?') +
+      (v.latest ? (v.update ? ' · v' + v.latest + ' disponible' : ' · à jour') : '');
+
+    if (!ADMIN) {
+      const all = ['bot', 'svxlink', 'mumble'].every((k) => sv[k].active === 'active');
+      const sc = $('s-svc');
+      sc.textContent = all ? 'OK' : 'ATTENTION';
+      sc.className = 'value small-value ' + (all ? 'good' : 'bad');
+      renderLog(d.log);
+      return;
+    }
+
+    setBadge('bot', sv.bot);
+    setBadge('svxlink', sv.svxlink);
+    setBadge('mumble', sv.mumble);
+    $('s-user').textContent += s.version !== '?' ? ' · v' + s.version : '';
+    const e = $('s-err');
+    e.textContent = s.err_today;
+    e.className = 'value ' + (s.err_today > 0 ? 'bad' : '');
 
     const ev = $('event');
     if (!s.log_readable) {
@@ -80,25 +122,25 @@
       ev.className = 'event';
     }
 
-    if ($('pause').checked) return;
-    const box = $('log');
-    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    box.replaceChildren(...d.log.map((l) => {
-      const div = document.createElement('div');
-      div.className = l.c;
-      div.textContent = l.t;          // texte brut : pas d'injection HTML possible
-      return div;
-    }));
-    if ($('autoscroll').checked && (atBottom || box.dataset.first !== '1')) {
-      box.scrollTop = box.scrollHeight;
-      box.dataset.first = '1';
+    const ub = $('update-box');
+    if (v.update) {
+      $('u-latest').textContent = 'v' + v.latest;
+      $('u-installed').textContent = 'v' + v.installed;
+      $('u-cmd').textContent = v.command;
+      $('u-actions').classList.toggle('hidden', !v.can_update);
+      ub.classList.remove('hidden');
+    } else {
+      ub.classList.add('hidden');
     }
+    renderLog(d.log);
   }
 
   async function refresh() {
     try {
-      const r = await fetch('api.php?do=state&filter=' + encodeURIComponent(filter), { cache: 'no-store', credentials: 'same-origin' });
+      const url = ADMIN ? 'api.php?do=state&filter=' + encodeURIComponent(filter) : 'api.php?do=public';
+      const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
       if (r.status === 401) { location.reload(); return; }
+      if (!r.ok) throw new Error(r.status);
       render(await r.json());
     } catch (err) {
       $('dot').className = 'dot off';
@@ -112,42 +154,90 @@
     return r.json();
   }
 
-  document.querySelectorAll('[data-action]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      if (busy) return;
-      if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
-      busy = true;
-      document.querySelectorAll('[data-action]').forEach((b) => (b.disabled = true));
-      toast('En cours : ' + btn.textContent + '…');
+  // ---------------------------------------------------------------- admin
+  if (ADMIN) {
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (busy) return;
+        if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
+        busy = true;
+        document.querySelectorAll('[data-action]').forEach((b) => (b.disabled = true));
+        toast('En cours : ' + btn.textContent + '…');
+        try {
+          const d = await post({ do: 'action', target: btn.dataset.target, action: btn.dataset.action });
+          if (d) toast(d.message || d.error, d.ok ? 'good' : 'bad');
+        } catch (err) {
+          toast('Erreur réseau', 'bad');
+        }
+        busy = false;
+        document.querySelectorAll('[data-action]').forEach((b) => (b.disabled = false));
+        setTimeout(refresh, 1500);
+      });
+    });
+
+    document.querySelectorAll('[data-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const d = await post({ do: 'status', target: btn.dataset.status });
+        const o = $('status-out');
+        o.textContent = d ? (d.message || d.error) : '';
+        o.classList.remove('hidden');
+      });
+    });
+
+    $('filters').querySelectorAll('[data-filter]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        filter = chip.dataset.filter;
+        $('filters').querySelectorAll('[data-filter]').forEach((c) => c.classList.toggle('active', c === chip));
+        $('log').dataset.first = '';
+        refresh();
+      });
+    });
+
+    // Mise à jour depuis le dashboard
+    const STATES = {
+      running: 'Mise à jour en cours… (sauvegarde, téléchargement, installation)',
+      ok: '✅ Mise à jour terminée. La commande de retour en arrière est à la fin du journal.',
+      erreur: '❌ La mise à jour a échoué. Rien n\'a été redémarré si l\'erreur est survenue avant l\'installation ; voir le journal.',
+      deja_a_jour: 'Déjà à jour : rien n\'a été modifié.',
+      annulee: 'Annulée : la version sur GitHub est plus ancienne que la version installée. Rien n\'a été modifié.',
+      idle: '',
+    };
+    async function pollUpdate() {
       try {
-        const d = await post({ do: 'action', target: btn.dataset.target, action: btn.dataset.action });
-        if (d) toast(d.message || d.error, d.ok ? 'good' : 'bad');
+        const r = await fetch('api.php?do=update_log', { cache: 'no-store', credentials: 'same-origin' });
+        if (r.status === 401) { location.reload(); return; }
+        const d = await r.json();
+        $('u-progress').classList.remove('hidden');
+        $('u-state').textContent = STATES[d.state] || d.state;
+        const lg = $('u-log');
+        lg.textContent = d.log;
+        lg.scrollTop = lg.scrollHeight;
+        if (d.state === 'running') {
+          updTimer = setTimeout(pollUpdate, 2000);
+        } else {
+          updTimer = null;
+          $('u-run').disabled = false;
+          refresh();
+        }
       } catch (err) {
-        toast('Erreur réseau', 'bad');
+        updTimer = setTimeout(pollUpdate, 3000);   // le bot redémarre : on réessaie
       }
-      busy = false;
-      document.querySelectorAll('[data-action]').forEach((b) => (b.disabled = false));
-      setTimeout(refresh, 1500);
+    }
+    $('u-run').addEventListener('click', async () => {
+      if (!confirm($('u-run').dataset.confirm)) return;
+      $('u-run').disabled = true;
+      const d = await post({ do: 'update' });
+      if (!d) return;
+      toast(d.message || d.error, d.ok ? 'good' : 'bad');
+      if (d.ok) {
+        $('u-progress').classList.remove('hidden');
+        $('u-state').textContent = STATES.running;
+        setTimeout(pollUpdate, 1500);
+      } else {
+        $('u-run').disabled = false;
+      }
     });
-  });
-
-  document.querySelectorAll('[data-status]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const d = await post({ do: 'status', target: btn.dataset.status });
-      const o = $('status-out');
-      o.textContent = d ? (d.message || d.error) : '';
-      o.classList.remove('hidden');
-    });
-  });
-
-  $('filters').querySelectorAll('[data-filter]').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      filter = chip.dataset.filter;
-      $('filters').querySelectorAll('[data-filter]').forEach((c) => c.classList.toggle('active', c === chip));
-      $('log').dataset.first = '';
-      refresh();
-    });
-  });
+  }
 
   refresh();
   setInterval(refresh, REFRESH);

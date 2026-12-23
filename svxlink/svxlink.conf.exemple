@@ -23,7 +23,7 @@ LINKS=UsrpLink,ReflectorBridge,MumbleLink
 
 [ReflectorLogic]
 TYPE=ReflectorV2
-HOSTS=rnfa.fr:5300
+HOSTS=reflecteur.exemple.fr:5300
 CALLSIGN="VOTRE_INDICATIF_1"
 AUTH_KEY="VOTRE_CLE_1"
 JITTER_BUFFER_DELAY=200
@@ -31,6 +31,9 @@ DEFAULT_TG=59
 MONITOR_TGS=59
 TG_SELECT_TIMEOUT=30
 TG_SELECT_INHIBIT_TIMEOUT=0
+# Ne pas couper le 1er passage après une resélection du TG (sinon il faut un
+# « coup de PTT » avant de parler quand le TG a été désélectionné)
+MUTE_FIRST_TX_LOC=0
 ANNOUNCE_REMOTE_MIN_INTERVAL=300
 NODE_INFO_FILE=/etc/svxlink/node_info.json
 QSY_PENDING_TIMEOUT=15
@@ -45,6 +48,9 @@ DEFAULT_TG=59
 MONITOR_TGS=59
 TG_SELECT_TIMEOUT=30
 TG_SELECT_INHIBIT_TIMEOUT=0
+# Ne pas couper le 1er passage après une resélection du TG (sinon il faut un
+# « coup de PTT » avant de parler quand le TG a été désélectionné)
+MUTE_FIRST_TX_LOC=0
 ANNOUNCE_REMOTE_MIN_INTERVAL=300
 NODE_INFO_FILE=/etc/svxlink/node_info.json
 QSY_PENDING_TIMEOUT=15
@@ -86,4 +92,6 @@ PTY_PATH=/dev/shm/aprs_pty
 DEBUG=0
 
 # Les sections [MumbleLogic], [MumbleRx], [MumbleTx] et [MumbleLink]
-# sont dans /etc/svxlink/svxlink.d/mumble.conf (voir svxlink/mumble.conf)
+# sont dans /etc/svxlink/svxlink.d/mumble.conf (voir svxlink/mumble.conf).
+# Elles peuvent aussi être collées ici, à la fin de ce fichier :
+# jamais aux deux endroits à la fois.

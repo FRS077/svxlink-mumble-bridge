@@ -80,6 +80,8 @@ h2 { font-size: 15px; margin: 0 0 12px; color: var(--accent); font-weight: 600; 
 .log .err { color: #fca5a5; } .log .mumble { color: #67e8f9; } .log .svx { color: #86efac; }
 .log .ok { color: #fde68a; } .log .info { color: var(--muted); }
 
+.card.update { margin-bottom: 16px; border-color: #22d3ee88; }
+.card.update pre { color: var(--accent); margin: 8px 0; }
 .toast { position: fixed; right: 20px; bottom: 20px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 10px; max-width: 420px; box-shadow: 0 10px 30px #0008; z-index: 10; }
 .toast.bad { border-left-color: var(--danger); } .toast.good { border-left-color: var(--ok); }
 
@@ -90,3 +92,7 @@ h2 { font-size: 15px; margin: 0 0 12px; color: var(--accent); font-weight: 600; 
 .login input:focus, .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .alert { background: #ef444418; border: 1px solid #ef444466; color: #fecaca; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
 .credit { text-align: center; color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+.btn.primary-sm { background: var(--accent); color: #062430; border-color: transparent; }
+.value.small-value { font-size: 22px; }
+.log.short { height: 260px; }
+#u-log { max-height: 320px; color: var(--text); }

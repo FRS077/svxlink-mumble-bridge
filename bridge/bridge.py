@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # =========================================================================
-#  SvxLink <-> Mumble Bridge                                    v1.1.0
+#  SvxLink <-> Mumble Bridge                                    v1.3.0
 #  Créateur : FRS077 Romuald - Réseau RNFA
 #  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT (voir LICENSE)
 # =========================================================================
@@ -34,7 +34,7 @@ import sys
 import threading
 import time
 
-__version__ = "1.1.0"
+__version__ = "1.4.0"
 __author__ = "FRS077 Romuald - Réseau RNFA"
 
 DEFAULT_CONFIG = "/opt/svx-mumble/config.ini"
@@ -100,6 +100,8 @@ LOG_FILE = cfg.get("log", "file", fallback="/var/log/svxlink-mumble-bridge.log")
 open_log_file(LOG_FILE)
 
 SQL_MODE = cfg.get("squelch", "mode", fallback="vox").strip().lower()
+MIN_TX = cfg.getint("squelch", "min_tx_ms", fallback=2500) / 1000.0
+CONTINUOUS = cfg.getboolean("svxlink", "continuous_audio", fallback=True)
 PTY_PATH = cfg.get("squelch", "pty_path", fallback="/tmp/svx_mumble_sql")
 PTY_HANG = cfg.getint("squelch", "hangtime_ms", fallback=300) / 1000.0
 if SQL_MODE not in ("vox", "pty"):
@@ -110,7 +112,9 @@ log("=" * 60)
 log(f"SvxLink <-> Mumble Bridge v{__version__} - {__author__}")
 if LOG_FILE:
     log(f"Fichier log : {LOG_FILE}")
-log(f"Squelch : {SQL_MODE.upper()}" + (f" ({PTY_PATH}, relâche {int(PTY_HANG*1000)} ms)" if SQL_MODE == "pty" else ""))
+log(f"Squelch : {SQL_MODE.upper()}" + (f" ({PTY_PATH}, relâche {int(PTY_HANG*1000)} ms, "
+                                       f"passage mini {int(MIN_TX*1000)} ms)" if SQL_MODE == "pty" else ""))
+log("Flux audio vers SvxLink : " + ("continu (silence entre les paroles)" if CONTINUOUS else "uniquement pendant la parole"))
 
 # ------------------------------------------------------------------------
 # Compatibilité Python 3.12+ : ssl.wrap_socket a été supprimé,
@@ -138,10 +142,11 @@ from pymumble_py3.callbacks import PYMUMBLE_CLBK_SOUNDRECEIVED
 # Squelch commandé (PTY) : « O » = ouvert, « Z » = fermé
 # ------------------------------------------------------------------------
 class PtySquelch:
-    def __init__(self, path, hang):
-        self.path, self.hang = path, hang
+    def __init__(self, path, hang, min_tx):
+        self.path, self.hang, self.min_tx = path, hang, min_tx
         self.fd = None
         self.is_open = False
+        self.opened_at = 0.0
         self.last_audio = 0.0
         self.lock = threading.Lock()
         self._warned = False
@@ -174,20 +179,26 @@ class PtySquelch:
 
     def audio(self):
         with self.lock:
-            self.last_audio = time.time()
+            now = time.time()
+            self.last_audio = now
             if not self.is_open and self._write(b"O"):
                 self.is_open = True
+                self.opened_at = now
 
     def _watchdog(self):
         while True:
             time.sleep(0.05)
             with self.lock:
-                if self.is_open and time.time() - self.last_audio > self.hang:
+                now = time.time()
+                # Fermeture : silence depuis « hang » ET durée minimale atteinte
+                # (évite les PTT courts, vus comme intempestifs par un réflecteur)
+                if (self.is_open and now - self.last_audio > self.hang
+                        and now - self.opened_at >= self.min_tx):
                     self._write(b"Z")
                     self.is_open = False
 
 
-squelch = PtySquelch(PTY_PATH, PTY_HANG) if SQL_MODE == "pty" else None
+squelch = PtySquelch(PTY_PATH, PTY_HANG, MIN_TX) if SQL_MODE == "pty" else None
 if squelch:
     squelch._write(b"Z")                       # état initial : fermé
 
@@ -261,19 +272,72 @@ if MUMBLE_CHAN:
         log(f"Salon « {MUMBLE_CHAN} » introuvable ({e}), reste à la racine")
 
 # ------------------------------------------------------------------------
-# Mumble -> SvxLink
+# Mumble -> SvxLink : flux régulier de trames de 20 ms
 # ------------------------------------------------------------------------
+FRAME = 960 * 2              # 20 ms à 48 kHz, 16 bits mono
+PREBUFFER = 3 * FRAME        # 60 ms d'avance au début d'une parole (absorbe la gigue)
+MAX_BUFFER = 50 * FRAME      # 1 s maximum (au-delà, on jette le plus ancien)
+SILENCE = bytes(FRAME)
+
+
+class AudioPump:
+    """Envoie à SvxLink une trame toutes les 20 ms : la voix si elle est là,
+    sinon du silence. SvxLink voit ainsi un vrai silence entre les paroles :
+    le VOX se referme correctement et ne reste jamais bloqué ouvert."""
+
+    def __init__(self, continuous):
+        self.continuous = continuous
+        self.buf = bytearray()
+        self.lock = threading.Lock()
+        self.playing = False
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def push(self, pcm):
+        with self.lock:
+            self.buf += pcm
+            if len(self.buf) > MAX_BUFFER:
+                del self.buf[:len(self.buf) - MAX_BUFFER]
+
+    def _next_frame(self):
+        with self.lock:
+            if not self.playing and len(self.buf) >= PREBUFFER:
+                self.playing = True
+            if self.playing and self.buf:
+                frame = bytes(self.buf[:FRAME])
+                del self.buf[:FRAME]
+                if len(frame) < FRAME:
+                    frame += bytes(FRAME - len(frame))
+                if not self.buf:
+                    self.playing = False
+                return frame
+        return SILENCE if self.continuous else None
+
+    def _run(self):
+        nxt = time.monotonic()
+        while True:
+            frame = self._next_frame()
+            if frame is not None:
+                try:
+                    sock.sendto(frame, SVX_RX)
+                except OSError as e:
+                    log(f"Erreur envoi vers SvxLink : {e}")
+                    time.sleep(1)
+            nxt += 0.02
+            delay = nxt - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            else:
+                nxt = time.monotonic()          # retard : on se recale
+
+
+pump = AudioPump(CONTINUOUS)
 _last_speaker = {"name": None, "t": 0.0}
 
 
 def on_sound(user, chunk):
     if squelch:
         squelch.audio()
-    try:
-        sock.sendto(chunk.pcm, SVX_RX)
-    except OSError as e:
-        log(f"Erreur envoi vers SvxLink : {e}")
-        return
+    pump.push(chunk.pcm)
     name = user.get("name", "?")
     now = time.time()
     if name != _last_speaker["name"] or now - _last_speaker["t"] > 2:

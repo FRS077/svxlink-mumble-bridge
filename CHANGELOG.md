@@ -2,6 +2,51 @@
 
 SvxLink ↔ Mumble Bridge, par FRS077 Romuald pour le réseau RNFA.
 
+## [1.4.0] - 2026-12-23
+
+- **Dashboard en deux parties** :
+  - `index.php` : page **publique** en lecture seule, sans mot de passe (état de la passerelle,
+    passages du jour, derniers à parler, activité récente). Option, activée par défaut.
+  - `admin.php` : **administration** protégée par mot de passe (boutons, journal complet,
+    mise à jour).
+- **Mise à jour depuis le dashboard** : bouton « Mettre à jour maintenant » dans `admin.php`,
+  avec confirmation, progression en direct et commande de retour en arrière. Même script
+  qu'en SSH (`mettre-a-jour.sh --dashboard`), même sauvegarde automatique. **Désactivé par
+  défaut** ; l'installateur du dashboard refuse de l'activer si le script ou l'un de ses
+  dossiers parents est modifiable par un autre utilisateur que root.
+- `mettre-a-jour.sh --dashboard` : mode sans question, journal
+  `/var/log/svxlink-mumble-bridge-update.log`, ligne de résultat finale.
+
+## [1.3.0] - 2026-12-23
+
+- **Mise à jour depuis GitHub** : `mettre-a-jour.sh` met à jour le bot et le dashboard
+  (git pull, ou archive GitHub sans git), avec sauvegarde, sans toucher à `svxlink.conf`,
+  au certificat ni aux identifiants. Ajoute seulement les nouveaux réglages absents de
+  `config.ini`. Refuse de revenir à une version plus ancienne sans confirmation.
+  `--verifier` affiche seulement les versions.
+- **Dashboard** : versions du bot et du dashboard, encadré « Mise à jour disponible »
+  avec la commande à lancer (vérification sur GitHub toutes les 6 h).
+- **Installateur** : pour une nouvelle installation, choix de la logique SvxLink reliée
+  à Mumble, et option `MUTE_FIRST_TX_LOC=0`. Noms par défaut génériques (`SvxLink-GW`).
+- Fichier `VERSION` à la racine du dépôt.
+
+## [1.2.0] - 2026-12-22
+
+Stabilité, après les essais en service.
+
+- **Flux audio continu vers SvxLink** : le bot envoie une trame toutes les 20 ms,
+  la voix ou du silence. Corrige le squelch VOX qui restait **bloqué ouvert**
+  (ce qui coupait ensuite tout le sens réseau → Mumble) ou qui **hachait** les passages.
+- **Tampon anti-gigue** de 60 ms au début de chaque parole : plus de micro-coupures.
+- **Durée minimale de passage** en PTY (`min_tx_ms`, 2500 ms par défaut) : même un
+  clic de PTT dure au moins 2,5 s. Évite les « PTT courts » qu'un réflecteur protégé
+  (anti-PTT intempestif) peut sanctionner par un bannissement de la passerelle.
+- **Squelch PTY par défaut** pour les nouvelles installations (VOX reste possible).
+- **Documentation** : réglage `MUTE_FIRST_TX_LOC=0` des logiques réflecteur (plus besoin
+  d'un « coup de PTT » avant de parler quand le TG a été désélectionné), réflecteurs avec
+  protection anti-PTT intempestif, autre bot Mumble dans le même salon, flux continu,
+  nouvelles entrées de dépannage.
+
 ## [1.1.0] - 2026-12-20
 
 - **Dashboard web PHP** (`dashboard/`) avec identifiant et mot de passe :
@@ -18,7 +63,7 @@ SvxLink ↔ Mumble Bridge, par FRS077 Romuald pour le réseau RNFA.
 
 ## [1.0.1] - 2026-12-20
 
-Corrections après la première mise en service sur le nœud RNFA-GW.
+Corrections après les premières mises en service.
 
 - **Squelch PTY** : le bot ouvre directement la cible du PTY (`/dev/pts/N`).
   Corrige « Permission denied » sur `/tmp` (protection `protected_symlinks` de Linux).

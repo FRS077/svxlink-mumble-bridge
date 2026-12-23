@@ -26,4 +26,14 @@ return [
 
     'max_lines'       => 300,         // lignes de log affichées
     'refresh_seconds' => 5,           // rafraîchissement automatique
+
+    // Page publique en lecture seule (index.php). L'administration (admin.php)
+    // reste toujours protégée par le mot de passe.
+    'public_view'     => true,
+
+    // Bouton « Mettre à jour » dans admin.php : désactivé par défaut.
+    // À activer avec installer-dashboard.sh (il ajoute la règle sudo correspondante
+    // et vérifie que le script de mise à jour n'est modifiable que par root).
+    'allow_update'    => false,
+    'update_command'  => [],
 ];

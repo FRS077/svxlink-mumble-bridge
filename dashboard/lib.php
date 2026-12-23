@@ -1,13 +1,13 @@
 <?php
 // =========================================================================
-//  SvxLink <-> Mumble Bridge - Dashboard                         v1.1.0
+//  SvxLink <-> Mumble Bridge - Dashboard
 //  Créateur : FRS077 Romuald - Réseau RNFA
 //  Copyright (c) 2026-2027 FRS077 Romuald - Licence MIT
 // =========================================================================
 
 declare(strict_types=1);
 
-const DASH_VERSION = '1.1.0';
+const DASH_VERSION = '1.4.0';
 
 // ------------------------------------------------------------------------
 // Configuration (hors du dossier web)
@@ -32,6 +32,12 @@ $CFG = array_merge([
     'sudo'            => '/usr/bin/sudo',
     'max_lines'       => 300,
     'refresh_seconds' => 5,
+    'app_dir'         => '/opt/svx-mumble',
+    'version_url'     => 'https://raw.githubusercontent.com/FRS077/svxlink-mumble-bridge/main/VERSION',
+    'public_view'     => true,      // page publique en lecture seule (index.php)
+    'allow_update'    => false,     // bouton « Mettre à jour » dans admin.php
+    'update_command'  => [],        // commande exacte autorisée dans sudoers
+    'update_log'      => '/var/log/svxlink-mumble-bridge-update.log',
 ], require $cfgFile);
 
 // ------------------------------------------------------------------------
@@ -253,6 +259,115 @@ function classify(string $line): string
         return 'ok';
     }
     return 'info';
+}
+
+// ------------------------------------------------------------------------
+// Versions : installée et dernière disponible sur GitHub (vérifiée toutes les 6 h)
+// ------------------------------------------------------------------------
+function fetch_url(string $url, int $timeout = 4): string
+{
+    if (function_exists('curl_init')) {
+        $c = curl_init($url);
+        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout,
+                               CURLOPT_FOLLOWLOCATION => true, CURLOPT_USERAGENT => 'svxlink-mumble-bridge']);
+        $r = curl_exec($c);
+        $ok = curl_getinfo($c, CURLINFO_HTTP_CODE) === 200;
+        curl_close($c);
+        return ($ok && is_string($r)) ? $r : '';
+    }
+    $ctx = stream_context_create(['http' => ['timeout' => $timeout, 'user_agent' => 'svxlink-mumble-bridge']]);
+    $r = @file_get_contents($url, false, $ctx);
+    return is_string($r) ? $r : '';
+}
+
+function version_info(): array
+{
+    global $CFG;
+    $installed = '?';
+    $py = @file_get_contents($CFG['app_dir'] . '/bridge.py');
+    if (is_string($py) && preg_match('/__version__ = "([^"]+)"/', $py, $m)) {
+        $installed = $m[1];
+    }
+    $cache = sys_get_temp_dir() . '/svxmumbledash_version.json';
+    $latest = '';
+    $c = is_readable($cache) ? json_decode((string) file_get_contents($cache), true) : null;
+    if (is_array($c) && time() - (int) ($c['t'] ?? 0) < 6 * 3600) {
+        $latest = (string) ($c['v'] ?? '');
+    } else {
+        $raw = trim(fetch_url((string) $CFG['version_url']));
+        if (preg_match('/^\d+(\.\d+){1,3}$/', $raw)) {
+            $latest = $raw;
+        }
+        @file_put_contents($cache, json_encode(['t' => time(), 'v' => $latest]), LOCK_EX);
+    }
+    $src = trim((string) @file_get_contents($CFG['app_dir'] . '/source_dir'));
+    $cmd = 'sudo bash ' . ($src !== '' ? $src . '/' : '') . 'mettre-a-jour.sh';
+    return [
+        'installed' => $installed,
+        'dashboard' => DASH_VERSION,
+        'latest'    => $latest,
+        'update'    => $latest !== '' && $installed !== '?' && version_compare($latest, $installed, '>'),
+        'command'   => $cmd,
+    ];
+}
+
+// ------------------------------------------------------------------------
+// Mise à jour depuis le dashboard (option allow_update, désactivée par défaut)
+// ------------------------------------------------------------------------
+function update_allowed(): bool
+{
+    global $CFG;
+    return !empty($CFG['allow_update']) && is_array($CFG['update_command']) && count($CFG['update_command']) > 0;
+}
+
+function update_running(): bool
+{
+    global $CFG;
+    [, $st] = run([$CFG['systemctl'], 'is-active', 'svx-mumble-update']);
+    return in_array(trim($st), ['active', 'activating'], true);
+}
+
+function start_update(): array
+{
+    global $CFG;
+    if (!update_allowed()) {
+        return [false, 'La mise à jour depuis le dashboard est désactivée (voir installer-dashboard.sh).'];
+    }
+    if (update_running()) {
+        return [false, 'Une mise à jour est déjà en cours.'];
+    }
+    [$code, $out] = run(array_merge([$CFG['sudo'], '-n'], $CFG['update_command']));
+    if ($code !== 0) {
+        return [false, "Échec du lancement ($code) : " . ($out ?: 'vérifiez /etc/sudoers.d/svx-mumble-dashboard')];
+    }
+    return [true, 'Mise à jour lancée. Sauvegarde automatique en cours…'];
+}
+
+function update_log_text(): array
+{
+    global $CFG;
+    $lines = tail_lines((string) $CFG['update_log'], 200);
+    $txt = implode("\n", $lines);
+    $state = 'idle';
+    if (update_running()) {
+        $state = 'running';
+    } elseif (preg_match('/=== FIN ([A-Z ]+) ===\s*$/', $txt, $m)) {
+        $state = strtolower(str_replace(' ', '_', trim($m[1])));   // ok, erreur, deja_a_jour, annulee
+    }
+    return ['state' => $state, 'log' => $txt];
+}
+
+// Vue publique : uniquement les passages, sans détails techniques
+function public_log(array $lines): array
+{
+    $out = [];
+    foreach ($lines as $l) {
+        $c = classify($l);
+        if ($c === 'mumble' || $c === 'svx') {
+            $out[] = ['t' => $l, 'c' => $c];
+        }
+    }
+    return $out;
 }
 
 function bridge_summary(): array
