@@ -42,7 +42,7 @@ if ($do === 'public') {
 }
 
 if (!is_logged()) {
-    out(['error' => 'Session expirée, reconnectez-vous.'], 401);
+    out(['error' => 'Session expirée, reconnectez-vous.', 'code' => 'session_expired'], 401);
 }
 
 if ($do === 'state') {
@@ -78,12 +78,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !check_csrf($_POST['csrf'] ?? null)
 
 if ($do === 'action') {
     [$ok, $msg] = service_action((string) ($_POST['target'] ?? ''), (string) ($_POST['action'] ?? ''));
-    out(['ok' => $ok, 'message' => $msg], $ok ? 200 : 500);
+    $code = $ok ? 'action_ok' : (str_contains($msg, 'non autorisée') ? 'action_denied' : 'action_failed');
+    out(['ok' => $ok, 'message' => $msg, 'code' => $code], $ok ? 200 : 500);
 }
 
 if ($do === 'update') {
     [$ok, $msg] = start_update();
-    out(['ok' => $ok, 'message' => $msg], $ok ? 200 : 500);
+    $code = $ok ? 'update_started'
+        : (str_contains($msg, 'désactivée') ? 'update_disabled'
+        : (str_contains($msg, 'déjà en cours') ? 'update_already' : 'update_failed'));
+    out(['ok' => $ok, 'message' => $msg, 'code' => $code], $ok ? 200 : 500);
 }
 
 if ($do === 'status') {

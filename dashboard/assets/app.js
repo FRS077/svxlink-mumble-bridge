@@ -9,6 +9,15 @@
   const CSRF = main.dataset.csrf || '';
   const REFRESH = Math.max(2, parseInt(main.dataset.refresh || '5', 10)) * 1000;
   const $ = (id) => document.getElementById(id);
+  const I = window.I18N || { t: (k) => k, fmt: (s) => s, fmtLine: (s) => s, ready: Promise.resolve(), onChange() {} };
+  const t = I.t;
+  let lastData = null;
+  // Message de l'API : traduit par son code ; le détail technique est ajouté en cas d'échec
+  const msgOf = (d) => {
+    if (!d) return '';
+    const base = d.code ? t(d.code) : (d.message || d.error || '');
+    return (!d.ok && d.code && d.code !== 'action_denied' && d.message) ? base + ' — ' + d.message : base;
+  };
   const has = (id) => !!$(id);
   let filter = 'all';
   let busy = false;
@@ -26,9 +35,10 @@
   function setBadge(key, st) {
     if (!has('b-' + key)) return;
     const b = $('b-' + key);
-    b.textContent = st.active || '?';
+    const known = ['active', 'inactive', 'failed', 'activating', 'deactivating'];
+    b.textContent = known.includes(st.active) ? t('state_' + st.active) : t('state_unknown');
     b.className = 'badge ' + (st.active || '');
-    if (has('t-' + key)) $('t-' + key).textContent = st.since ? 'Depuis : ' + st.since : '';
+    if (has('t-' + key)) $('t-' + key).textContent = st.since ? t('since') + t('colon') + I.fmt(st.since, 'short') : '';
   }
 
   function renderTalkers(list) {
@@ -37,17 +47,17 @@
     if (!list.length) {
       const li = document.createElement('li');
       li.className = 'muted';
-      li.textContent = 'Personne pour le moment.';
+      li.textContent = t('nobody');
       ul.append(li);
     }
-    for (const t of list) {
+    for (const tk of list) {
       const li = document.createElement('li');
       const who = document.createElement('span');
       who.className = 'who';
-      who.textContent = t.name;                 // texte brut : pas d'injection HTML
+      who.textContent = tk.name;                // texte brut : pas d'injection HTML
       const when = document.createElement('span');
       when.className = 'muted';
-      when.textContent = t.time;
+      when.textContent = I.fmt(tk.time, 'num');
       li.append(who, when);
       ul.append(li);
     }
@@ -60,7 +70,7 @@
     box.replaceChildren(...lines.map((l) => {
       const div = document.createElement('div');
       div.className = l.c;
-      div.textContent = l.t;
+      div.textContent = I.fmtLine(l.t);
       return div;
     }));
     const auto = has('autoscroll') ? $('autoscroll').checked : true;
@@ -71,29 +81,30 @@
   }
 
   function render(d) {
-    $('clock').textContent = d.time;
+    lastData = d;
+    $('clock').textContent = I.fmt(d.time, 'long');
     const s = d.summary;
     const sv = d.services;
     const botUp = sv.bot.active === 'active' && s.mumble === 'connecté';
     $('dot').className = 'dot ' + (botUp ? 'on' : 'off');
     const m = $('s-mumble');
-    m.textContent = sv.bot.active !== 'active' ? 'ARRÊTÉ' : (s.mumble === 'connecté' ? 'EN LIGNE' : 'HORS LIGNE');
+    m.textContent = sv.bot.active !== 'active' ? t('stopped') : (s.mumble === 'connecté' ? t('online') : t('offline'));
     m.className = 'value ' + (botUp ? 'good' : 'bad');
-    $('s-user').textContent = s.user !== '?' ? 'Nom : ' + s.user : '';
+    $('s-user').textContent = s.user !== '?' ? t('name') + t('colon') + s.user : '';
     $('s-tx').textContent = s.tx_today;
     $('s-rx').textContent = s.rx_today;
-    $('s-lastrx').textContent = s.last_rx ? 'Dernier : ' + s.last_rx.slice(11) : '';
-    $('s-squelch').textContent = 'Squelch : ' + s.squelch;
+    $('s-lastrx').textContent = s.last_rx ? t('last') + t('colon') + I.fmt(s.last_rx, 'num') : '';
+    $('s-squelch').textContent = t('squelch') + t('colon') + s.squelch;
     renderTalkers(s.talkers);
 
     const v = d.versions || {};
-    $('v-foot').textContent = 'Bot v' + (v.installed || '?') + ' · Dashboard v' + (v.dashboard || '?') +
-      (v.latest ? (v.update ? ' · v' + v.latest + ' disponible' : ' · à jour') : '');
+    $('v-foot').textContent = t('v_bot') + ' v' + (v.installed || '?') + ' · ' + t('v_dash') + ' v' + (v.dashboard || '?') +
+      (v.latest ? (v.update ? ' · v' + v.latest + ' ' + t('v_available') : ' · ' + t('v_uptodate')) : '');
 
     if (!ADMIN) {
       const all = ['bot', 'svxlink', 'mumble'].every((k) => sv[k].active === 'active');
       const sc = $('s-svc');
-      sc.textContent = all ? 'OK' : 'ATTENTION';
+      sc.textContent = all ? t('ok') : t('attention');
       sc.className = 'value small-value ' + (all ? 'good' : 'bad');
       renderLog(d.log);
       return;
@@ -109,16 +120,16 @@
 
     const ev = $('event');
     if (!s.log_readable) {
-      ev.textContent = 'Le fichier log n\'est pas lisible par le serveur web. Relancez dashboard/installer-dashboard.sh.';
+      ev.textContent = t('log_unreadable');
       ev.className = 'event bad';
     } else if (s.last_event && s.resolved) {
-      ev.textContent = s.last_event + '\n→ Résolu : reconnecté à Mumble le ' + s.resolved;
+      ev.textContent = I.fmtLine(s.last_event) + '\n' + t('resolved') + ' ' + I.fmt(s.resolved, 'num');
       ev.className = 'event';
     } else if (s.last_event) {
-      ev.textContent = s.last_event;
+      ev.textContent = I.fmtLine(s.last_event);
       ev.className = 'event bad';
     } else {
-      ev.textContent = 'Aucune erreur récente.';
+      ev.textContent = t('no_error');
       ev.className = 'event';
     }
 
@@ -162,12 +173,12 @@
         if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
         busy = true;
         document.querySelectorAll('[data-action]').forEach((b) => (b.disabled = true));
-        toast('En cours : ' + btn.textContent + '…');
+        toast(t('in_progress') + ' ' + btn.textContent + '…');
         try {
           const d = await post({ do: 'action', target: btn.dataset.target, action: btn.dataset.action });
-          if (d) toast(d.message || d.error, d.ok ? 'good' : 'bad');
+          if (d) toast(msgOf(d) + (d.ok ? t('colon') + btn.textContent : ''), d.ok ? 'good' : 'bad');
         } catch (err) {
-          toast('Erreur réseau', 'bad');
+          toast(t('network_error'), 'bad');
         }
         busy = false;
         document.querySelectorAll('[data-action]').forEach((b) => (b.disabled = false));
@@ -195,20 +206,17 @@
 
     // Mise à jour depuis le dashboard
     const STATES = {
-      running: 'Mise à jour en cours… (sauvegarde, téléchargement, installation)',
-      ok: '✅ Mise à jour terminée. La commande de retour en arrière est à la fin du journal.',
-      erreur: '❌ La mise à jour a échoué. Rien n\'a été redémarré si l\'erreur est survenue avant l\'installation ; voir le journal.',
-      deja_a_jour: 'Déjà à jour : rien n\'a été modifié.',
-      annulee: 'Annulée : la version sur GitHub est plus ancienne que la version installée. Rien n\'a été modifié.',
-      idle: '',
+      running: 'upd_running', ok: 'upd_ok', erreur: 'upd_error',
+      deja_a_jour: 'upd_uptodate', annulee: 'upd_cancelled',
     };
+    const stateText = (s) => (STATES[s] ? t(STATES[s]) : (s === 'idle' ? '' : s));
     async function pollUpdate() {
       try {
         const r = await fetch('api.php?do=update_log', { cache: 'no-store', credentials: 'same-origin' });
         if (r.status === 401) { location.reload(); return; }
         const d = await r.json();
         $('u-progress').classList.remove('hidden');
-        $('u-state').textContent = STATES[d.state] || d.state;
+        $('u-state').textContent = stateText(d.state);
         const lg = $('u-log');
         lg.textContent = d.log;
         lg.scrollTop = lg.scrollHeight;
@@ -228,10 +236,10 @@
       $('u-run').disabled = true;
       const d = await post({ do: 'update' });
       if (!d) return;
-      toast(d.message || d.error, d.ok ? 'good' : 'bad');
+      toast(msgOf(d), d.ok ? 'good' : 'bad');
       if (d.ok) {
         $('u-progress').classList.remove('hidden');
-        $('u-state').textContent = STATES.running;
+        $('u-state').textContent = stateText('running');
         setTimeout(pollUpdate, 1500);
       } else {
         $('u-run').disabled = false;
@@ -239,6 +247,10 @@
     });
   }
 
-  refresh();
-  setInterval(refresh, REFRESH);
+  // Changement de langue : on réaffiche tout de suite les dernières données
+  I.onChange(() => { if (lastData) { if (has('log')) $('log').dataset.first = ''; render(lastData); } });
+  I.ready.then(() => {
+    refresh();
+    setInterval(refresh, REFRESH);
+  });
 })();

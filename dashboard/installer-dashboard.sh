@@ -144,9 +144,10 @@ fi
 echo
 echo "=== Étape 3/6 : sauvegarde + fichiers du dashboard ==="
 B1=$(sauve avant_dashboard); echo "  Sauvegarde : $B1"
-mkdir -p "$WEB_DIR/assets"
+mkdir -p "$WEB_DIR/assets" "$WEB_DIR/lang"
 for f in index.php admin.php api.php lib.php logout.php; do cp "$SRC/$f" "$WEB_DIR/$f"; done
-cp "$SRC/assets/style.css" "$SRC/assets/app.js" "$WEB_DIR/assets/"
+cp "$SRC/assets/style.css" "$SRC/assets/app.js" "$SRC/assets/i18n.js" "$WEB_DIR/assets/"
+cp "$SRC"/lang/*.json "$WEB_DIR/lang/"
 # Bloque l'accès direct à lib.php (Apache) ; voir la doc pour nginx
 cat > "$WEB_DIR/.htaccess" <<'EOF'
 <Files "lib.php">

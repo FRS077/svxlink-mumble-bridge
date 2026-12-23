@@ -212,11 +212,14 @@ echo "=== Étape 4/5 : mise à jour du dashboard web ==="
 if [ -f "$DASH_CFG_DIR/install_dir" ] && [ -d "$SRC/dashboard" ]; then
   W=$(cat "$DASH_CFG_DIR/install_dir")
   if [ -d "$W" ]; then
-    mkdir -p "$W/assets"
+    mkdir -p "$W/assets" "$W/lang"
     for f in index.php admin.php api.php lib.php logout.php; do
       [ -f "$SRC/dashboard/$f" ] && cp "$SRC/dashboard/$f" "$W/$f"
     done
-    cp "$SRC/dashboard/assets/style.css" "$SRC/dashboard/assets/app.js" "$W/assets/"
+    for f in style.css app.js i18n.js; do
+      [ -f "$SRC/dashboard/assets/$f" ] && cp "$SRC/dashboard/assets/$f" "$W/assets/"
+    done
+    [ -d "$SRC/dashboard/lang" ] && cp "$SRC"/dashboard/lang/*.json "$W/lang/"
     WEB_GROUP=$(stat -c %G "$DASH_CFG_DIR" 2>/dev/null || echo www-data)
     chown -R root:"$WEB_GROUP" "$W"
     find "$W" -type d -exec chmod 755 {} \;

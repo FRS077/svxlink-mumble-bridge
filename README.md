@@ -112,6 +112,10 @@ Petit tableau de bord PHP en deux parties :
 - **`admin.php`** : **administration** protégée par mot de passe (démarrer, arrêter, redémarrer,
   statut, journal complet) et, en option, bouton **« Mettre à jour »**.
 
+Le dashboard est disponible en **7 langues** (🇫🇷 FR, 🇺🇸 EN, 🇮🇹 IT, 🇪🇸 ES, 🇧🇷 PT, 🇩🇪 DE, 🇳🇱 NL),
+avec les dates et heures au format de chaque langue. La langue du navigateur est choisie
+automatiquement, puis le choix est mémorisé. Ajouter une langue = ajouter un fichier `dashboard/lang/xx.json`.
+
 ![Dashboard](docs/dashboard.png)
 
 ```bash
@@ -301,6 +305,10 @@ A small PHP dashboard in two parts:
 - **`admin.php`**: password-protected **administration** (start, stop, restart, status,
   full log) and, optionally, an **"Update"** button.
 
+The dashboard is available in **7 languages** (🇫🇷 FR, 🇺🇸 EN, 🇮🇹 IT, 🇪🇸 ES, 🇧🇷 PT, 🇩🇪 DE, 🇳🇱 NL),
+with dates and times in each language's format. The browser language is picked automatically,
+then the choice is remembered. Adding a language = adding a `dashboard/lang/xx.json` file.
+
 ![Dashboard](docs/dashboard.png)
 
 ```bash
@@ -404,8 +412,9 @@ svxlink-mumble-bridge/
 │   ├── installer-dashboard.sh
 │   ├── index.php (public), admin.php (administration)
 │   ├── api.php, lib.php, logout.php
+│   ├── lang/ (fr, en, it, es, pt, de, nl .json)
 │   ├── config.example.php
-│   └── assets/ (style.css, app.js)
+│   └── assets/ (style.css, app.js, i18n.js)
 ├── bridge/
 │   ├── bridge.py           le bot / the bot
 │   └── config.example.ini  modèle de configuration / config template

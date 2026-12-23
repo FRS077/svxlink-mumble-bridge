@@ -14,6 +14,11 @@ SvxLink ↔ Mumble Bridge, par FRS077 Romuald pour le réseau RNFA.
   qu'en SSH (`mettre-a-jour.sh --dashboard`), même sauvegarde automatique. **Désactivé par
   défaut** ; l'installateur du dashboard refuse de l'activer si le script ou l'un de ses
   dossiers parents est modifiable par un autre utilisateur que root.
+- **Dashboard multilingue** : français, anglais, italien, espagnol, portugais, allemand,
+  néerlandais. Sélecteur à drapeaux (dessinés en SVG : ils s'affichent aussi sous Windows),
+  langue du navigateur par défaut puis choix mémorisé. Dates et heures au format de chaque
+  langue, jour de la semaine compris (en français : « mercredi 23/12/2026 11:41:05 »).
+  Seule la langue choisie est chargée (fichier de 4 Ko).
 - `mettre-a-jour.sh --dashboard` : mode sans question, journal
   `/var/log/svxlink-mumble-bridge-update.log`, ligne de résultat finale.
 
